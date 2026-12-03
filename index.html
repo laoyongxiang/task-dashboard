@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown 任务看板 v1.0.0 </title>
+<meta name="description" content="以 tasks.md 为数据源的本地 Markdown 任务看板">
+<meta name="theme-color" content="#2563eb">
+<meta auther="Yongxiang Lao">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='38' fill='%232563eb'/%3E%3Cpath d='M56 68h80M56 96h80M56 124h52' stroke='white' stroke-width='12' stroke-linecap='round'/%3E%3Ccircle cx='136' cy='124' r='9' fill='white'/%3E%3C/svg%3E">
+<link rel="manifest" id="manifestLink">
+<style>
+:root {
+  --bg: #f3f4f6; --surface: #ffffff; --surface-2: #f9fafb;
+  --text: #1f2937; --muted: #6b7280; --border: #e5e7eb;
+  --primary: #2563eb; --primary-hover: #1d4ed8;
+  --ok: #16a34a; --warn: #d97706; --err: #dc2626; --info: #2563eb;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: var(--bg); color: var(--text); font-size: 14px; -webkit-font-smoothing: antialiased;
+}
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow); z-index: 5; flex-shrink: 0;
+}
+.header .toolbar { width: 100%; }
+.tabbar-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 14px; background: var(--surface); border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.tabbar { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; }
+.tabbar::-webkit-scrollbar { height: 4px; }
+.tabbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+.tab-strip { display: flex; gap: 4px; }
+.tab {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px;
+  cursor: pointer; white-space: nowrap; user-select: none; border: 1px solid transparent; color: var(--muted);
+}
+.tab:hover { background: var(--surface-2); color: var(--text); }
+.tab.active { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; font-weight: 600; }
+.tab-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.tab-del { opacity: 0; color: var(--muted); font-size: 16px; line-height: 1; }
+.tab:hover .tab-del { opacity: 1; }
+.tab-del:hover { color: var(--err); }
+.icon-btn {
+  width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.icon-btn.small { width: 22px; height: 22px; font-size: 14px; }
+.icon-btn.danger:hover { color: var(--err); border-color: #fecaca; background: #fef2f2; }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.btn {
+  padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); cursor: pointer; font-size: 13px; white-space: nowrap;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn.primary:hover { background: var(--primary-hover); }
+.status-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  font-size: 12px; white-space: nowrap; cursor: default;
+}
+.status-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status-btn.ok .dot { background: var(--ok); }
+.status-btn.warn .dot { background: var(--warn); }
+.status-btn.err { cursor: pointer; }
+.status-btn.err .dot { background: var(--err); }
+.status-btn.info .dot { background: var(--info); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 4px); min-width: 170px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12); z-index: 30;
+}
+.menu[hidden] { display: none; }
+.menu button {
+  display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0;
+  border-radius: 5px; background: transparent; color: var(--text); cursor: pointer; font-size: 13px;
+}
+.menu button:hover { background: var(--surface-2); }
+.menu-sep { height: 1px; background: var(--border); margin: 4px 2px; }
+.import-group { display: inline-flex; }
+.import-group .btn:first-child { border-radius: 6px 0 0 6px; }
+.import-group .btn-drop { border-radius: 0 6px 6px 0; padding: 6px 8px; margin-left: -1px; font-size: 11px; }
+.drop-overlay {
+  position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  background: rgba(37,99,235,.12); border: 4px dashed var(--primary); pointer-events: none;
+}
+.drop-overlay span {
+  background: var(--surface); padding: 20px 32px; border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.2); font-size: 18px; font-weight: 600; color: var(--primary);
+}
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.4);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-backdrop[hidden] { display: none; }
+.modal { width: min(560px, 100%); background: var(--surface); border-radius: 12px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.modal h3 { margin: 0 0 12px; font-size: 16px; }
+.modal textarea {
+  width: 100%; min-height: 240px; resize: vertical; box-sizing: border-box;
+  font: 12px/1.6 ui-monospace, Consolas, monospace; padding: 10px;
+  border: 1px solid var(--border); border-radius: 6px; outline: none;
+}
+.modal textarea:focus { border-color: var(--primary); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+
+/* 检索框 */
+.search-wrap { position: relative; display: flex; align-items: center; }
+.search-icon { position: absolute; left: 9px; color: var(--muted); font-size: 17px; pointer-events: none; }
+.search-box {
+  width: 210px; padding: 6px 24px 6px 28px; border: 1px solid var(--border);
+  border-radius: 6px; font-size: 13px; outline: none; background: var(--surface); color: var(--text);
+}
+.search-box:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,.12); }
+.search-box::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  position: absolute; right: 6px; border: 0; background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 4px;
+}
+.search-clear:hover { color: var(--err); }
+
+/* 源码面板 */
+.workspace { flex: 1; display: flex; min-height: 0; }
+.board { flex: 1; min-width: 0; }
+.source-panel {
+  flex: 0 0 42%; min-width: 320px; max-width: 60%; display: flex; flex-direction: column;
+  background: var(--surface); border-left: 1px solid var(--border);
+}
+.source-panel[hidden] { display: none; }
+.source-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.source-title { font-weight: 600; font-size: 13px; }
+.source-hint { flex: 1; font-size: 11px; color: var(--muted); }
+.source-area {
+  flex: 1; resize: none; border: 0; outline: none; padding: 12px;
+  font: 13px/1.7 ui-monospace, Consolas, "Courier New", monospace;
+  color: var(--text); background: var(--surface); tab-size: 2;
+}
+.modal-note textarea { min-height: 160px; }
+
+/* 日历面板 */
+.calendar-panel {
+  flex: 0 0 400px; min-width: 360px; max-width: 52%; display: flex; flex-direction: column;
+  background: var(--surface); border-left: 1px solid var(--border); overflow: hidden;
+}
+.calendar-panel[hidden] { display: none; }
+.cal-head { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.cal-title { font-weight: 600; font-size: 13px; margin-right: auto; }
+.cal-head button { border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 5px; cursor: pointer; font-size: 12px; padding: 3px 7px; }
+.cal-head button:hover { background: var(--surface-2); color: var(--text); }
+.cal-month { font-size: 13px; font-weight: 600; min-width: 78px; text-align: center; }
+.cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 11px; color: var(--muted); padding: 6px 4px 2px; border-bottom: 1px solid var(--border); }
+.cal-weekdays span:nth-child(6), .cal-weekdays span:nth-child(7) { color: #9ca3af; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(46px, 1fr); flex: 1; min-height: 0; overflow-y: auto; padding: 4px; gap: 2px; }
+.cal-cell { box-sizing: border-box; border-radius: 6px; padding: 3px 4px; font-size: 12px; position: relative; cursor: pointer; color: var(--text); background: transparent; border: 1px solid transparent; text-align: center; }
+.cal-cell:hover { background: var(--surface-2); }
+.cal-cell.out { opacity: .4; }
+.cal-cell.has-tasks { cursor: pointer; background: #eff6ff; border-color: #bfdbfe; color: var(--text); }
+.cal-cell.has-tasks:hover { background: #dbeafe; }
+.cal-cell.today { border-color: var(--primary); font-weight: 600; }
+.cal-cell .cal-num { display: block; }
+.cal-cell .cal-badge { position: absolute; right: 3px; bottom: 2px; font-size: 10px; line-height: 1; background: var(--primary); color: #fff; border-radius: 999px; padding: 1px 4px; }
+.cal-cell .cal-badge.overdue { background: var(--err); }
+.cal-cell .cal-badge.done { background: #9ca3af; }
+.cal-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 10px; color: var(--muted); padding: 6px 10px; border-top: 1px solid var(--border); }
+.cal-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; }
+.menu-check { display: flex; align-items: center; gap: 7px; padding: 8px 10px; font-size: 13px; cursor: pointer; border-radius: 5px; }
+.menu-check:hover { background: var(--surface-2); }
+.day-list { max-height: 60vh; overflow-y: auto; }
+.day-group { margin-bottom: 12px; }
+.day-group h4 { margin: 0 0 6px; font-size: 12px; color: var(--primary); }
+.day-item { display: flex; align-items: flex-start; gap: 6px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 5px; }
+.day-item input { margin-top: 2px; accent-color: var(--primary); }
+.day-item .di-body { flex: 1; min-width: 0; }
+.day-item .di-text { word-break: break-word; line-height: 1.5; }
+.day-item.done .di-text { text-decoration: line-through; color: var(--muted); }
+.day-item .di-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.day-item .btn { padding: 3px 7px; font-size: 11px; }
+.day-add { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.day-add-title { font-size: 12px; color: var(--muted); }
+.day-add-row { display: flex; gap: 6px; }
+.day-add-row input { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; outline: none; background: var(--surface); color: var(--text); }
+.day-add-row input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,.1); }
+.day-add-row select { padding: 7px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: var(--surface); color: var(--text); max-width: 45%; }
+
+/* 卡片：人员徽章 / 说明按钮 */
+.card-actions { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.card-note { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+.card-note:hover { color: var(--primary); }
+.card-extra { cursor: text; }
+.card-extra:hover { background: var(--surface-2); border-radius: 4px; }
+.person { font-size: 11px; color: #7c3aed; background: #f5f3ff; border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+.person:hover { background: #ede9fe; }
+
+/* 优先级 / 截止日期徽章 */
+.card.p-high { border-left: 3px solid #dc2626; }
+.card.p-mid { border-left: 3px solid #d97706; }
+.card-meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.priority-badge, .due-badge { font-size: 11px; border-radius: 4px; padding: 1px 6px; cursor: pointer; white-space: nowrap; }
+.priority-badge:hover, .due-badge:hover { filter: brightness(.95); }
+.priority-badge.p3 { color: #b91c1c; background: #fee2e2; font-weight: 600; }
+.priority-badge.p2 { color: #b45309; background: #fef3c7; font-weight: 600; }
+.priority-badge.p1 { color: #4b5563; background: #f3f4f6; }
+.due-badge.due-overdue { color: #b91c1c; background: #fee2e2; font-weight: 600; }
+.due-badge.due-today { color: #b45309; background: #fef3c7; font-weight: 600; }
+.due-badge.due-near { color: #1d4ed8; background: #eff6ff; }
+.due-badge.due-far { color: #4b5563; background: #f3f4f6; }
+.due-badge.due-done { color: #6b7280; background: #f3f4f6; text-decoration: line-through; }
+#sortBtn.active { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+.card-none { font-size: 12px; color: var(--muted); padding: 8px; text-align: center; }
+
+.board {
+  flex: 1; display: flex; align-items: flex-start; gap: 14px; padding: 16px;
+  overflow-x: auto; overflow-y: hidden;
+}
+.board.agg-mode { display: block; overflow-x: hidden; overflow-y: auto; }
+.board.agg-mode .agg-col { max-height: none; }
+.board.agg-mode .agg-col .card-list { overflow-y: visible; }
+.column {
+  flex: 0 0 280px; max-height: 100%; display: flex; flex-direction: column;
+  background: #eceff3; border-radius: 10px; padding: 10px;
+}
+.column.drop-target { outline: 2px dashed var(--primary); outline-offset: -4px; }
+.col-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 10px; }
+.col-title { flex: 1; font-weight: 600; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-count { font-size: 12px; color: var(--muted); background: rgba(255,255,255,.75); padding: 1px 7px; border-radius: 999px; }
+.card-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding: 2px; flex: 1; }
+.card-list::-webkit-scrollbar { width: 6px; }
+.card-list::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+.card {
+  display: flex; gap: 8px; align-items: flex-start; padding: 10px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); cursor: grab;
+}
+.card:active { cursor: grabbing; }
+.card.dragging { opacity: .45; }
+.card.over { box-shadow: 0 -2px 0 var(--primary); }
+.card.done .card-text { text-decoration: line-through; color: var(--muted); }
+.card input[type=checkbox] { margin-top: 2px; accent-color: var(--primary); flex-shrink: 0; }
+.card-body { flex: 1; min-width: 0; }
+.card-text { line-height: 1.5; word-break: break-word; cursor: text; }
+.card-extra { margin-top: 6px; font-size: 12px; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+.tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: 11px; color: var(--primary); background: #eff6ff; border-radius: 4px; padding: 1px 6px; }
+.card-del { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; flex-shrink: 0; }
+.card-del:hover { color: var(--err); }
+.add-column {
+  flex: 0 0 200px; padding: 10px; border: 1px dashed #cbd5e1; border-radius: 10px;
+  background: transparent; color: var(--muted); cursor: pointer; text-align: left;
+}
+.add-column:hover { background: rgba(255,255,255,.55); color: var(--text); }
+.add-column .plus { font-size: 16px; margin-right: 4px; }
+.inline-input { width: 100%; font: inherit; padding: 2px 4px; border: 1px solid var(--primary); border-radius: 4px; outline: none; background: var(--surface); color: var(--text); }
+.empty-state { margin: auto; text-align: center; color: var(--muted); max-width: 440px; }
+.empty-icon { font-size: 44px; color: #9ca3af; }
+.empty-state h2 { color: var(--text); margin: 12px 0 6px; font-size: 18px; }
+.empty-state p { margin: 0; line-height: 1.6; }
+.empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
+.toast-wrap { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
+.toast {
+  max-width: 420px; padding: 10px 14px; border-radius: 8px; background: #111827; color: #fff;
+  font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.2); transition: opacity .3s, transform .3s; word-break: break-word;
+  display: flex; align-items: center; gap: 10px;
+}
+.toast.warn { background: #92400e; }
+.toast.error { background: #991b1b; }
+.toast.hide { opacity: 0; transform: translateY(8px); }
+.toast-action { border: 0; background: transparent; color: #93c5fd; font-weight: 600; cursor: pointer; padding: 0; font-size: 13px; white-space: nowrap; }
+.toast-action:hover { color: #fff; text-decoration: underline; }
+
+/* 视图切换 / 快捷筛选 / 聚合视图 */
+.view-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-left: 6px; }
+.view-tabs button { border: 0; border-right: 1px solid var(--border); background: var(--surface); color: var(--muted); padding: 6px 9px; font-size: 12px; cursor: pointer; }
+.view-tabs button:last-child { border-right: 0; }
+.view-tabs button.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
+.view-tabs button:hover:not(.active) { background: var(--surface-2); }
+.workspace-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.filter-bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; min-height: 36px; flex-shrink: 0; }
+.filter-bar-label { font-size: 11px; color: var(--muted); }
+.filter-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 8px; border: 1px solid #bfdbfe; background: #eff6ff; color: var(--primary); border-radius: 999px; cursor: pointer; }
+.filter-chip.active { background: var(--primary); color: #fff; }
+.filter-chip .chip-del { font-size: 13px; opacity: .65; line-height: 1; }
+.filter-chip .chip-del:hover { opacity: 1; color: var(--err); }
+.agg-view { width: 100%; max-width: 1100px; margin: 0 auto; }
+.agg-title { font-size: 16px; margin: 2px 0 14px; }
+.agg-col { width: 100%; max-height: none; margin-bottom: 14px; }
+
+/* 快速添加任务 / 列折叠 / 进度 / 已完成折叠 */
+.quick-add { margin-top: 8px; }
+.quick-add-btn { width: 100%; padding: 8px 8px; border: 1px dashed var(--border); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; text-align: left; }
+.quick-add-btn:hover { border-color: var(--primary); color: var(--primary); background: rgba(37,99,235,.04); }
+.modal-add textarea { min-height: 120px; }
+.col-fold { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; }
+.column.collapsed .card-list, .column.collapsed .col-progress, .column.collapsed .quick-add { display: none; }
+.column.collapsed { align-self: flex-start; }
+.col-progress { height: 3px; background: rgba(0,0,0,.06); border-radius: 2px; margin: 0 4px 8px; overflow: hidden; flex-shrink: 0; }
+.col-progress i { display: block; height: 100%; background: var(--ok); transition: width .2s; }
+.done-group { margin-top: 6px; border-top: 1px dashed var(--border); padding-top: 6px; }
+.done-toggle { font-size: 12px; color: var(--muted); cursor: pointer; padding: 4px 2px; user-select: none; }
+.done-toggle:hover { color: var(--primary); }
+.done-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.inline-note { width: 100%; min-height: 64px; margin-top: 6px; padding: 6px; border: 1px solid var(--primary); border-radius: 5px; font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
+.inline-note-actions { display: flex; gap: 6px; margin-top: 4px; }
+.inline-note-actions button { font-size: 11px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); cursor: pointer; color: var(--text); }
+.inline-note-actions .save { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* 属性编辑浮层 */
+.badge-pop { position: fixed; z-index: 70; width: 236px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.16); padding: 8px; }
+.badge-pop[hidden] { display: none; }
+.badge-pop h4 { margin: 0 0 7px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.badge-pop .pop-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.badge-pop button { font-size: 12px; padding: 4px 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 5px; cursor: pointer; }
+.badge-pop button:hover { background: var(--surface-2); }
+.badge-pop button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.badge-pop input { width: 100%; padding: 5px 7px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; margin-bottom: 6px; box-sizing: border-box; }
+.badge-pop input:focus { outline: none; border-color: var(--primary); }
+.badge-pop .pop-sep { height: 1px; background: var(--border); margin: 8px 0; }
+.badge-pop .pop-filter { width: 100%; text-align: center; color: var(--primary); }
+.card-path { font-size: 10px; color: var(--muted); margin-top: 5px; }
+
+/* 帮助文档 */
+.modal.help-modal { width: min(680px, 100%); }
+.help-doc { font-size: 13px; line-height: 1.75; max-height: 68vh; overflow-y: auto; padding-right: 6px; }
+.help-doc h4 { margin: 16px 0 6px; font-size: 13px; color: var(--primary); }
+.help-doc h4:first-child { margin-top: 0; }
+.help-doc p, .help-doc ul { margin: 6px 0; }
+.help-doc ul { padding-left: 20px; }
+.help-doc li { margin: 3px 0; }
+.help-doc code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font: 12px ui-monospace, Consolas, monospace; }
+.help-doc pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow-x: auto; font: 12px/1.6 ui-monospace, Consolas, monospace; }
+.help-author { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); text-align: right; color: var(--muted); font-size: 12px; }
+
+/* 三选对话框 */
+.choice-body { font-size: 13px; line-height: 1.6; color: var(--muted); margin-bottom: 14px; white-space: pre-wrap; }
+.choice-options { display: flex; flex-direction: column; gap: 8px; }
+.choice-opt { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.choice-opt:hover { border-color: var(--primary); background: #f5f8ff; }
+.choice-opt b { display: block; font-size: 13px; color: var(--text); margin-bottom: 2px; }
+.choice-opt span { font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) {
+  .header { flex-wrap: wrap; }
+  .toolbar { width: 100%; justify-content: flex-end; }
+  .column { flex-basis: 82vw; }
+  .tab-label { max-width: 110px; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ======================================================================
+   Markdown 任务看板 v1.0.0
+   作者：Yongxiang Lao
+   所有模块物理上合并于此，逻辑分层保持不变：
+   数据模型 → IDB/文件适配 → 存储协调 → 应用逻辑 → UI
+   ====================================================================== */
+
+/* ------------------------------ 数据模型层 ------------------------------ */
+let idCounter = 0;
+
+function createEmptyModel() { return { tabs: [] }; }
+function createTab(title) { return { title: String(title || '').trim(), columns: [] }; }
+function createColumn(name) { return { name: String(name || '').trim(), tasks: [] }; }
+
+function createTask(text, done = false, extra = '') {
+  const t = String(text || '');
+  return {
+    id: `task-${Date.now().toString(36)}-${++idCounter}`,
+    text: t, done: !!done,
+    tags: extractTags(t), people: extractPeople(t),
+    priority: extractPriority(t), due: extractDue(t), extra: String(extra || ''),
+  };
+}
+
+function extractTags(text) {
+  const matches = String(text).match(/#[^\s#@^，,。！!？?、]+/g) || [];
+  return matches.map(t => t.slice(1)).filter(Boolean);
+}
+
+function extractPeople(text) {
+  const matches = String(text).match(/@[^\s#@^，,。！!？?、]+/g) || [];
+  return matches.map(p => p.slice(1)).filter(Boolean);
+}
+
+function extractDue(text) {
+  const m = String(text).match(/\^\d{4}-\d{2}-\d{2}/);
+  return m ? m[0].slice(1) : '';
+}
+
+function extractPriority(text) {
+  const m = String(text).match(/(?:^|\s)(!{1,3})(?=\s|$)/);
+  return m ? m[1].length : 0;
+}
+
+// Markdown → 模型：处理 CRLF、代码块、隐式列、附加描述行
+function parseMarkdown(md) {
+  const model = createEmptyModel();
+  const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
+  let currentTab = null, currentColumn = null, currentTask = null, extraBuffer = [];
+  let inFence = false, fenceChar = '', fenceLen = 0;
+
+  const flushExtra = () => {
+    if (currentTask && extraBuffer.length) {
+      currentTask.extra = extraBuffer.join('\n');
+      extraBuffer = [];
+    }
+  };
+
+  for (const line of lines) {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (inFence) {
+      if (fenceMatch && fenceMatch[1][0] === fenceChar && fenceMatch[1].length >= fenceLen) {
+        inFence = false; fenceChar = ''; fenceLen = 0;
+      }
+      continue;
+    }
+    if (fenceMatch) {
+      flushExtra(); inFence = true; fenceChar = fenceMatch[1][0]; fenceLen = fenceMatch[1].length;
+      continue;
+    }
+    const h1 = line.match(/^# (.+)$/);
+    if (h1) {
+      flushExtra();
+      currentTab = createTab(h1[1]);
+      model.tabs.push(currentTab);
+      currentColumn = null; currentTask = null;
+      continue;
+    }
+    const h2 = line.match(/^## (.+)$/);
+    if (h2) {
+      flushExtra();
+      if (!currentTab) continue;
+      currentColumn = createColumn(h2[1]);
+      currentTab.columns.push(currentColumn);
+      currentTask = null;
+      continue;
+    }
+    const taskMatch = line.match(/^- \[([ xX])\] ?(.*)$/);
+    if (taskMatch) {
+      flushExtra();
+      if (!currentTab) continue;
+      if (!currentColumn) { currentColumn = createColumn(''); currentTab.columns.push(currentColumn); }
+      currentTask = createTask(taskMatch[2], taskMatch[1].toLowerCase() === 'x');
+      currentColumn.tasks.push(currentTask);
+      continue;
+    }
+    if (currentTask && line.trim() !== '') { extraBuffer.push(line); continue; }
+    if (line.trim() === '') { flushExtra(); currentTask = null; continue; }
+    // 无法识别的行：丢弃
+  }
+  flushExtra();
+  return model;
+}
+
+// 模型 → Markdown：格式稳定，tags/id 不落盘
+function serializeModel(model) {
+  const blocks = [];
+  for (const tab of (model?.tabs || [])) {
+    const lines = [`# ${tab.title}`];
+    for (const col of (tab.columns || [])) {
+      lines.push('');
+      if (col.name) lines.push(`## ${col.name}`);
+      for (const task of (col.tasks || [])) {
+        lines.push(`- [${task.done ? 'x' : ' '}] ${task.text}`);
+        if (task.extra) for (const l of String(task.extra).split('\n')) lines.push(l);
+      }
+    }
+    blocks.push(lines.join('\n'));
+  }
+  return blocks.length ? blocks.join('\n\n') + '\n' : '';
+}
+
+/* ------------------------------ IndexedDB 适配 ------------------------------ */
+const DB_NAME = 'md-task-board', STORE = 'kv', VERSION = 1;
+let dbPromise = null;
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+async function idbGet(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/* ------------------------------ 文件适配器 ------------------------------ */
+const TASKS_FILE = 'tasks.md';
+
+function isSupported() { return typeof window !== 'undefined' && 'showDirectoryPicker' in window; }
+
+async function queryPermission(handle, mode = 'readwrite') {
+  if (!handle?.queryPermission) return 'unsupported';
+  try { return await handle.queryPermission({ mode }); } catch { return 'denied'; }
+}
+async function requestPermission(handle, mode = 'readwrite') {
+  if (!handle?.requestPermission) return 'unsupported';
+  try { return await handle.requestPermission({ mode }); } catch { return 'denied'; }
+}
+function pickDirectory() { return window.showDirectoryPicker({ mode: 'readwrite', id: 'md-task-board' }); }
+async function getFileHandle(dirHandle, name = TASKS_FILE, create = false) {
+  return dirHandle.getFileHandle(name, { create });
+}
+async function readFile(dirHandle, name = TASKS_FILE) {
+  const fh = await getFileHandle(dirHandle, name);
+  const file = await fh.getFile();
+  return { text: await file.text(), lastModified: file.lastModified, size: file.size, handle: fh };
+}
+function fingerprintOf(file) { return { lastModified: file.lastModified, size: file.size }; }
+async function writeFile(fileHandle, text) {
+  const writable = await fileHandle.createWritable();
+  try { await writable.write(text); } finally { await writable.close(); }
+}
+async function writeNewFile(dirHandle, name, text) {
+  const fh = await getFileHandle(dirHandle, name, true);
+  await writeFile(fh, text);
+  return fh;
+}
+function conflictFileName() {
+  return `tasks.conflict-${new Date().toISOString().replace(/[:.]/g, '-')}.md`;
+}
+function localCopyFileName() {
+  return `tasks.local-${new Date().toISOString().replace(/[:.]/g, '-')}.md`;
+}
+const fa = {
+  TASKS_FILE, isSupported, queryPermission, requestPermission, pickDirectory,
+  getFileHandle, readFile, fingerprintOf, writeFile, writeNewFile, conflictFileName, localCopyFileName,
+};
+
+/* ------------------------------ 存储协调层 ------------------------------ */
+const DEBOUNCE_MS = 800;
+
+class StorageCoordinator {
+  constructor() {
+    this.model = createEmptyModel();
+    this.lastSerialized = '';
+    this.dirHandle = null;
+    this.fingerprint = null;
+    this.dirty = false;
+    this.timer = null;
+    this.state = 'uninitialized';
+    this.listeners = new Set();
+    this.supported = fa.isSupported();
+    this.askChoice = null; // 由 UI 注入：异步三选对话框
+    this.clientId = 'win-' + Math.random().toString(36).slice(2);
+    this.channel = null;
+    try {
+      if ('BroadcastChannel' in window) {
+        this.channel = new BroadcastChannel('md-task-board-sync');
+        this.channel.onmessage = ev => this._onRemoteMessage(ev.data);
+      }
+    } catch (e) { console.warn('BroadcastChannel 不可用', e); }
+  }
+  onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  _emit(payload) { this.listeners.forEach(fn => { try { fn(payload); } catch (e) { console.error(e); } }); }
+  _setState(state, extra = {}) { this.state = state; this._emit({ type: 'state', state, ...extra }); }
+
+  _broadcastUpdate() {
+    if (!this.channel) return;
+    try { this.channel.postMessage({ type: 'model-updated', sender: this.clientId, ts: Date.now() }); } catch (e) {}
+  }
+  async _onRemoteMessage(msg) {
+    if (!msg || msg.sender === this.clientId || msg.type !== 'model-updated') return;
+    if (this.dirty) {
+      this._emit({ type: 'toast', message: '其他窗口已更新看板，你当前有未保存改动，请手动刷新', kind: 'warn' });
+      return;
+    }
+    try {
+      if (this.dirHandle && (await fa.queryPermission(this.dirHandle)) === 'granted') {
+        await this._loadFromFile();
+      } else {
+        const m = await idbGet('model');
+        if (m) { this.model = m; this.lastSerialized = serializeModel(m); this._emit({ type: 'model' }); }
+      }
+      this._emit({ type: 'toast', message: '已同步其他窗口的更新', kind: 'ok' });
+    } catch (e) { console.warn('同步其他窗口失败', e); }
+  }
+
+  async init() {
+    try {
+      const [model, lastSerialized, dirHandle, fingerprint] = await Promise.all([
+        idbGet('model'), idbGet('lastSerialized'), idbGet('dirHandle'), idbGet('fingerprint'),
+      ]);
+      if (model) this.model = model;
+      if (typeof lastSerialized === 'string') this.lastSerialized = lastSerialized;
+      if (dirHandle) this.dirHandle = dirHandle;
+      if (fingerprint) this.fingerprint = fingerprint;
+    } catch (e) { console.warn('读取 IndexedDB 失败，使用空工作副本', e); }
+
+    if (!this.supported) { this._setState('local', { reason: 'unsupported' }); return; }
+    if (!this.dirHandle) { this._setState('local'); return; }
+    const perm = await fa.queryPermission(this.dirHandle);
+    if (perm === 'granted') await this._loadFromFile();
+    else this._setState('connected-ro', { needReconnect: true });
+  }
+
+  async _loadFromFile() {
+    try {
+      const info = await fa.readFile(this.dirHandle);
+      this.model = parseMarkdown(info.text);
+      this.lastSerialized = info.text;
+      this.fingerprint = fa.fingerprintOf(await info.handle.getFile());
+      await Promise.all([
+        idbSet('model', this.model), idbSet('lastSerialized', this.lastSerialized), idbSet('fingerprint', this.fingerprint),
+      ]);
+      this.dirty = false;
+      this._setState('connected-rw');
+      this._emit({ type: 'model' });
+    } catch (e) { this._setState('paused', { error: e.message || String(e) }); }
+  }
+
+  async connectFolder() {
+    if (!this.supported) {
+      this._emit({ type: 'toast', message: '当前浏览器不支持文件系统访问，请用 Edge/Chrome 打开', kind: 'error' });
+      return;
+    }
+    try {
+      const handle = await fa.pickDirectory();
+      const folderKey = `bak_${handle.name}`;
+      let info;
+      try { info = await fa.readFile(handle); }
+      catch { await fa.writeNewFile(handle, fa.TASKS_FILE, ''); info = await fa.readFile(handle); }
+
+      const bakDone = await idbGet(folderKey);
+      if (!bakDone && info.text) {
+        try { await fa.writeNewFile(handle, 'tasks.md.bak', info.text); await idbSet(folderKey, true); }
+        catch (e) { console.warn('创建 .bak 失败', e); }
+      }
+
+      const localText = serializeModel(this.model);
+      if (this.model.tabs.length && localText !== info.text) {
+        let choice = 'theirs';
+        if (this.askChoice) {
+          const fileModel = parseMarkdown(info.text);
+          choice = await this.askChoice({
+            title: '文件夹内容与本地副本不同',
+            message: `tasks.md 与浏览器中的工作副本存在差异：\n• tasks.md：${fileModel.tabs.length} 个 Tab\n• 本地副本：${this.model.tabs.length} 个 Tab\n\n请选择处理方式（本地副本会先自动备份）：`,
+            options: [
+              { key: 'mine', label: '保留我的', desc: '用浏览器工作副本覆盖 tasks.md', primary: true },
+              { key: 'theirs', label: '用文件的', desc: '丢弃工作副本，使用 tasks.md 内容' },
+              { key: 'merge', label: '合并', desc: '两边内容合并后写入 tasks.md' },
+              { key: 'cancel', label: '取消', desc: '暂不连接该文件夹' },
+            ],
+          });
+        } else {
+          choice = window.confirm('用本地工作副本覆盖 tasks.md？取消则使用 tasks.md 内容。') ? 'mine' : 'theirs';
+        }
+        if (choice === 'cancel') return;
+        try { await fa.writeNewFile(handle, fa.localCopyFileName(), localText); }
+        catch (e) { console.warn('保存本地副本失败', e); }
+        if (choice === 'mine') {
+          await fa.writeFile(info.handle, localText);
+          this.fingerprint = fa.fingerprintOf(await info.handle.getFile());
+          await idbSet('fingerprint', this.fingerprint);
+          this.lastSerialized = localText;
+          await idbSet('lastSerialized', localText);
+          this.dirHandle = handle;
+          await idbSet('dirHandle', handle);
+          this.dirty = false;
+          this._setState('connected-rw');
+          this._emit({ type: 'model' });
+          this._broadcastUpdate();
+          this._emit({ type: 'toast', message: '已用本地工作副本覆盖 tasks.md', kind: 'ok' });
+          return;
+        }
+        if (choice === 'merge') {
+          try {
+            const merged = mergeInto(parseMarkdown(info.text), [structuredClone(this.model)]);
+            const mergedText = serializeModel(merged);
+            await fa.writeFile(info.handle, mergedText);
+            this.model = merged;
+            this.fingerprint = fa.fingerprintOf(await info.handle.getFile());
+            this.lastSerialized = mergedText;
+            await Promise.all([idbSet('model', merged), idbSet('fingerprint', this.fingerprint), idbSet('lastSerialized', mergedText)]);
+            this.dirHandle = handle;
+            await idbSet('dirHandle', handle);
+            this.dirty = false;
+            this._setState('connected-rw');
+            this._emit({ type: 'model' });
+            this._broadcastUpdate();
+            this._emit({ type: 'toast', message: '已合并两边内容并写入 tasks.md', kind: 'ok' });
+            return;
+          } catch (e) {
+            this._emit({ type: 'toast', message: `合并失败：${e.message || e}`, kind: 'error' });
+          }
+        }
+        // choice === 'theirs'：继续走正常加载流程
+      }
+      this.dirHandle = handle;
+      await idbSet('dirHandle', handle);
+      await this._loadFromFile();
+      this._broadcastUpdate();
+      this._emit({ type: 'toast', message: `已连接文件夹「${handle.name}」`, kind: 'ok' });
+    } catch (e) {
+      if (e?.name !== 'AbortError') {
+        this._setState('paused', { error: e.message || String(e) });
+        this._emit({ type: 'toast', message: `连接失败：${e.message || e}`, kind: 'error' });
+      }
+    }
+  }
+
+  async reconnect() {
+    if (!this.dirHandle) { await this.connectFolder(); return; }
+    const perm = await fa.requestPermission(this.dirHandle);
+    if (perm !== 'granted') {
+      this._setState('paused', { needReconnect: true, error: '权限未授予' });
+      this._emit({ type: 'toast', message: '未能获得文件夹写入权限', kind: 'error' });
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    await this._flush();
+    if (this.state !== 'conflict') this._setState('connected-rw');
+  }
+
+  getModel() { return this.model; }
+
+  async markDirty() {
+    this.dirty = true;
+    try { await idbSet('model', this.model); } catch (e) { console.warn('写入 IndexedDB 失败', e); }
+    this._emit({ type: 'dirty' });
+    this._resetTimer();
+  }
+  _resetTimer() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this._flush(); }, DEBOUNCE_MS);
+  }
+  async forceFlush() { if (this.timer) clearTimeout(this.timer); await this._flush(); }
+
+  async _flush() {
+    if (!this.dirty) return;
+    const text = serializeModel(this.model);
+    if (text === this.lastSerialized) {
+      this.dirty = false;
+      this._setState(this.dirHandle ? 'connected-rw' : 'local');
+      return;
+    }
+    if (!this.dirHandle) { this.dirty = false; this._setState('local'); this._broadcastUpdate(); return; }
+    const perm = await fa.queryPermission(this.dirHandle);
+    if (perm !== 'granted') { this._setState('paused', { needReconnect: true }); return; }
+
+    try {
+      const fh = await fa.getFileHandle(this.dirHandle);
+      const file = await fh.getFile();
+      const currentFp = fa.fingerprintOf(file);
+      const changed = !this.fingerprint ||
+        currentFp.lastModified !== this.fingerprint.lastModified || currentFp.size !== this.fingerprint.size;
+      if (changed) {
+        let choice = null;
+        if (this.askChoice) {
+          const fileModel = parseMarkdown(await file.text());
+          choice = await this.askChoice({
+            title: 'tasks.md 被外部修改',
+            message: `tasks.md 在浏览器之外被改动，而当前也有未保存的改动。\n• 文件中：${fileModel.tabs.length} 个 Tab\n• 当前看板：${this.model.tabs.length} 个 Tab\n\n请选择处理方式：`,
+            options: [
+              { key: 'mine', label: '保留我的', desc: '用当前看板内容覆盖 tasks.md', primary: true },
+              { key: 'theirs', label: '用文件的', desc: '丢弃当前改动，重新加载 tasks.md' },
+              { key: 'merge', label: '合并', desc: '合并两边内容后写回 tasks.md' },
+              { key: 'cancel', label: '稍后处理', desc: '保留当前改动，暂不写入文件' },
+            ],
+          });
+        }
+        if (choice === 'cancel') {
+          this._setState('conflict', { conflictFile: '' });
+          this._emit({ type: 'toast', message: '已保留未保存改动，请稍后手动处理', kind: 'warn' });
+          return;
+        }
+        if (choice === 'theirs') {
+          this.fingerprint = currentFp;
+          await idbSet('fingerprint', currentFp);
+          await this._loadFromFile();
+          return;
+        }
+        if (choice === 'merge') {
+          try {
+            const merged = mergeInto(parseMarkdown(await file.text()), [structuredClone(this.model)]);
+            const mergedText = serializeModel(merged);
+            await fa.writeFile(fh, mergedText);
+            this.model = merged;
+            this.fingerprint = fa.fingerprintOf(await fh.getFile());
+            this.lastSerialized = mergedText;
+            await Promise.all([idbSet('model', merged), idbSet('fingerprint', this.fingerprint), idbSet('lastSerialized', mergedText)]);
+            this.dirty = false;
+            this._setState('connected-rw');
+            this._emit({ type: 'model' });
+            this._broadcastUpdate();
+            this._emit({ type: 'toast', message: '已合并并写回 tasks.md', kind: 'ok' });
+            return;
+          } catch (e) {
+            this._emit({ type: 'toast', message: `合并失败：${e.message || e}`, kind: 'error' });
+            return;
+          }
+        }
+        if (choice === 'mine') {
+          await fa.writeFile(fh, text);
+          this.fingerprint = fa.fingerprintOf(await fh.getFile());
+          this.lastSerialized = text;
+          await Promise.all([idbSet('fingerprint', this.fingerprint), idbSet('lastSerialized', text)]);
+          this.dirty = false;
+          this._setState('connected-rw');
+          this._broadcastUpdate();
+          this._emit({ type: 'toast', message: '已用当前看板覆盖 tasks.md', kind: 'ok' });
+          return;
+        }
+        // 对话框不可用时的回退：另存冲突副本
+        const name = fa.conflictFileName();
+        await fa.writeNewFile(this.dirHandle, name, text);
+        this.fingerprint = currentFp;
+        this.lastSerialized = text;
+        await Promise.all([idbSet('fingerprint', currentFp), idbSet('lastSerialized', text)]);
+        this.dirty = false;
+        this._setState('conflict', { conflictFile: name });
+        this._emit({ type: 'toast', message: `检测到外部修改，已另存 ${name}`, kind: 'warn' });
+        return;
+      }
+      await fa.writeFile(fh, text);
+      this.fingerprint = fa.fingerprintOf(await fh.getFile());
+      this.lastSerialized = text;
+      await Promise.all([idbSet('fingerprint', this.fingerprint), idbSet('lastSerialized', text)]);
+      this.dirty = false;
+      this._setState('connected-rw');
+      this._broadcastUpdate();
+      this._emit({ type: 'toast', message: '已同步到 tasks.md', kind: 'ok' });
+    } catch (e) {
+      this._setState('paused', { error: e.message || String(e) });
+      this._emit({ type: 'toast', message: `保存失败：${e.message || e}`, kind: 'error' });
+    }
+  }
+}
+
+/* ------------------------------ 导入导出模块 ------------------------------ */
+function pickFiles() {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = '.md,.markdown,.txt,text/markdown,text/plain'; input.multiple = true;
+    input.onchange = () => resolve(Array.from(input.files || []));
+    input.click();
+  });
+}
+function pickDirectoryFiles() {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.webkitdirectory = true; input.multiple = true;
+    input.onchange = async () => resolve(Array.from(input.files || []).filter(f => /\.md$/i.test(f.name)));
+    input.click();
+  });
+}
+async function parseFiles(files) {
+  const models = [];
+  for (const file of files) {
+    try {
+      const model = parseMarkdown(await file.text());
+      if (model.tabs.length) models.push(model);
+    } catch (e) { console.warn(`解析 ${file.name} 失败`, e); }
+  }
+  return models;
+}
+function mergeInto(target, incomingModels) {
+  for (const inc of incomingModels) {
+    for (const tab of inc.tabs) {
+      let t = target.tabs.find(x => x.title === tab.title);
+      if (!t) { target.tabs.push(tab); continue; }
+      for (const col of tab.columns) {
+        let c = t.columns.find(x => x.name === col.name);
+        if (!c) { t.columns.push(col); continue; }
+        c.tasks.push(...col.tasks);
+      }
+    }
+  }
+  return target;
+}
+async function exportText(text, suggestedName) {
+  if ('showSaveFilePicker' in window) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName,
+        types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'], 'text/plain': ['.txt'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      return 'picker';
+    } catch (e) {
+      if (e?.name === 'AbortError') return 'abort';
+    }
+  }
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = suggestedName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return 'download';
+}
+const exportTabText = tab => serializeModel({ tabs: [tab] });
+const exportAllText = model => serializeModel(model);
+const safeFileName = name => String(name || 'tasks').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || 'tasks';
+
+/* ------------------------------ 应用逻辑层 ------------------------------ */
+// 新建 Tab 不预置默认列，列由用户自行创建
+function tabWithDefaults(title) {
+  return createTab(title);
+}
+
+class AppController {
+  constructor(storage) {
+    this.storage = storage;
+    this.listeners = new Set();
+    this.activeTabIndex = this._loadActiveTab();
+    this.undoStack = [];
+    this.redoStack = [];
+    storage.onChange(p => { if (p.type === 'model') this.emitChange(); });
+  }
+  _loadActiveTab() {
+    try {
+      const v = parseInt(localStorage.getItem('mdtask.activeTab') || '0', 10);
+      return Number.isInteger(v) && v >= 0 ? v : 0;
+    } catch { return 0; }
+  }
+  _saveActiveTab() { try { localStorage.setItem('mdtask.activeTab', String(this.activeTabIndex)); } catch {} }
+  onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  emitChange() { this.listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
+  getModel() { return this.storage.getModel(); }
+  getActiveTab() { const tabs = this.getModel().tabs; return tabs[this.activeTabIndex] || null; }
+  _commit() { this.storage.markDirty(); this.emitChange(); }
+
+  /* 撤销：每次改动前保存一份模型快照（源码编辑器连续输入不入栈，由 textarea 自身撤销） */
+  _pushUndo(label = '操作') {
+    try {
+      this.undoStack.push({ label, model: structuredClone(this.getModel()), activeTabIndex: this.activeTabIndex });
+      if (this.undoStack.length > 60) this.undoStack.shift();
+      this.redoStack.length = 0;
+    } catch (e) { console.warn('保存撤销快照失败', e); }
+  }
+  _applyModel(model, activeTabIndex) {
+    this.storage.model = model;
+    const max = Math.max(0, model.tabs.length - 1);
+    this.activeTabIndex = Math.max(0, Math.min(Number.isInteger(activeTabIndex) ? activeTabIndex : this.activeTabIndex, max));
+    this._saveActiveTab();
+    this.storage.markDirty();
+    this.emitChange();
+  }
+  undo() {
+    const prev = this.undoStack.pop();
+    if (!prev) return { error: '没有可撤销的操作' };
+    try { this.redoStack.push({ model: structuredClone(this.getModel()), activeTabIndex: this.activeTabIndex }); } catch {}
+    this._applyModel(prev.model, prev.activeTabIndex);
+    return { ok: true, label: prev.label };
+  }
+  redo() {
+    const next = this.redoStack.pop();
+    if (!next) return { error: '没有可重做的操作' };
+    try { this.undoStack.push({ model: structuredClone(this.getModel()), activeTabIndex: this.activeTabIndex }); } catch {}
+    this._applyModel(next.model, next.activeTabIndex);
+    return { ok: true };
+  }
+
+  setActiveTab(i) {
+    const tabs = this.getModel().tabs;
+    if (i < 0 || i >= tabs.length || i === this.activeTabIndex) return;
+    this.activeTabIndex = i; this._saveActiveTab(); this.emitChange();
+  }
+  addTab(title) {
+    const name = String(title || '').trim();
+    if (!name) return { error: '标题不能为空' };
+    const model = this.getModel();
+    if (model.tabs.some(t => t.title === name)) return { error: '已存在同名 Tab' };
+    this._pushUndo('新建 Tab');
+    model.tabs.push(tabWithDefaults(name));
+    this.activeTabIndex = model.tabs.length - 1;
+    this._saveActiveTab(); this._commit();
+    return { ok: true };
+  }
+  renameTab(i, newTitle) {
+    const name = String(newTitle || '').trim();
+    if (!name) return { error: '标题不能为空' };
+    const tabs = this.getModel().tabs;
+    if (!tabs[i]) return { error: 'Tab 不存在' };
+    if (tabs.some((t, idx) => idx !== i && t.title === name)) return { error: '已存在同名 Tab' };
+    this._pushUndo('重命名 Tab');
+    tabs[i].title = name; this._commit(); return { ok: true };
+  }
+  deleteTab(i) {
+    const tabs = this.getModel().tabs;
+    if (!tabs[i]) return;
+    this._pushUndo('删除 Tab');
+    tabs.splice(i, 1);
+    if (this.activeTabIndex >= tabs.length) { this.activeTabIndex = Math.max(0, tabs.length - 1); this._saveActiveTab(); }
+    this._commit();
+  }
+  addColumn(ti, name) {
+    const tab = this.getModel().tabs[ti];
+    if (!tab) return;
+    this._pushUndo('新建列');
+    tab.columns.push(createColumn(name)); this._commit();
+  }
+  renameColumn(ti, ci, name) {
+    const col = this.getModel().tabs[ti]?.columns[ci];
+    const n = String(name || '').trim();
+    if (!col || !n) return;
+    this._pushUndo('重命名列');
+    col.name = n; this._commit();
+  }
+  deleteColumn(ti, ci) {
+    const tab = this.getModel().tabs[ti];
+    if (!tab || !tab.columns[ci]) return;
+    this._pushUndo('删除列');
+    tab.columns.splice(ci, 1); this._commit();
+  }
+  addTask(ti, ci, text) {
+    const col = this.getModel().tabs[ti]?.columns[ci];
+    const t = String(text || '').trim();
+    if (!col || !t) return;
+    this._pushUndo('添加任务');
+    col.tasks.push(createTask(t)); this._commit();
+  }
+  // 批量添加：一次提交，避免逐条渲染打断连续录入
+  addTasks(ti, ci, texts) {
+    const col = this.getModel().tabs[ti]?.columns[ci];
+    const list = (texts || []).map(s => String(s).trim()).filter(Boolean);
+    if (!col || !list.length) return;
+    this._pushUndo(`批量添加 ${list.length} 项`);
+    list.forEach(t => col.tasks.push(createTask(t)));
+    this._commit();
+  }
+  // 属性点选写回：修改任务文本中的 token，再重新解析标签/人员/优先级/日期
+  setTaskToken(ti, ci, ri, kind, oldValue, newValue) {
+    const task = this.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    if (!task) return;
+    let tokens = String(task.text).trim().split(/\s+/).filter(Boolean);
+    const match = t => {
+      if (kind === 'priority') return /^!{1,3}$/.test(t);
+      if (kind === 'due') return /^\^\d{4}-\d{2}-\d{2}$/.test(t);
+      if (kind === 'tag') return t === '#' + oldValue;
+      if (kind === 'person') return t === '@' + oldValue;
+      return false;
+    };
+    const next = tokens.filter(t => !match(t));
+    if (newValue && !next.includes(newValue)) next.push(newValue);
+    const newText = next.join(' ');
+    if (newText === task.text) return;
+    this._pushUndo('修改任务属性');
+    task.text = newText; task.tags = extractTags(newText); task.people = extractPeople(newText);
+    task.priority = extractPriority(newText); task.due = extractDue(newText);
+    this._commit();
+  }
+  // 整体替换某一类属性 token（支持多个标签/人员）
+  setTaskField(ti, ci, ri, kind, values) {
+    const task = this.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    if (!task) return;
+    const match = t => {
+      if (kind === 'priority') return /^!{1,3}$/.test(t);
+      if (kind === 'due') return /^\^\d{4}-\d{2}-\d{2}$/.test(t);
+      if (kind === 'tag') return t.startsWith('#');
+      if (kind === 'person') return t.startsWith('@');
+      return false;
+    };
+    const tokens = String(task.text).trim().split(/\s+/).filter(Boolean);
+    const next = tokens.filter(t => !match(t));
+    (values || []).forEach(v => {
+      const s = String(v).trim();
+      if (s && !next.includes(s)) next.push(s);
+    });
+    const newText = next.join(' ');
+    if (newText === task.text) return;
+    this._pushUndo('修改任务属性');
+    task.text = newText; task.tags = extractTags(newText); task.people = extractPeople(newText);
+    task.priority = extractPriority(newText); task.due = extractDue(newText);
+    this._commit();
+  }
+  updateTaskText(ti, ci, ri, text) {
+    const task = this.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    const t = String(text || '').trim();
+    if (!task || !t) return;
+    this._pushUndo('编辑任务');
+    task.text = t; task.tags = extractTags(t); task.people = extractPeople(t);
+    task.priority = extractPriority(t); task.due = extractDue(t); this._commit();
+  }
+  updateTaskExtra(ti, ci, ri, extra) {
+    const task = this.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    if (!task) return;
+    this._pushUndo('编辑说明');
+    task.extra = String(extra || '');
+    this._commit();
+  }
+  toggleTask(ti, ci, ri) {
+    const task = this.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    if (!task) return;
+    this._pushUndo('切换完成状态');
+    task.done = !task.done; this._commit();
+  }
+  deleteTask(ti, ci, ri) {
+    const col = this.getModel().tabs[ti]?.columns[ci];
+    if (!col || !col.tasks[ri]) return;
+    this._pushUndo('删除任务');
+    col.tasks.splice(ri, 1); this._commit();
+  }
+  moveTask(fromTi, fromCi, fromRi, toCi, insertAt) {
+    const tab = this.getModel().tabs[fromTi];
+    const fromCol = tab?.columns[fromCi], toCol = tab?.columns[toCi];
+    if (!fromCol || !toCol || !fromCol.tasks[fromRi]) return;
+    this._pushUndo('移动任务');
+    const [task] = fromCol.tasks.splice(fromRi, 1);
+    let idx = Number.isInteger(insertAt) ? insertAt : toCol.tasks.length;
+    if (fromCi === toCi && fromRi < idx) idx -= 1;
+    idx = Math.max(0, Math.min(idx, toCol.tasks.length));
+    toCol.tasks.splice(idx, 0, task);
+    this._commit();
+  }
+  mergeImported(models) { this._pushUndo('合并导入'); mergeInto(this.getModel(), models); this._commit(); }
+  replaceImported(models) {
+    const next = mergeInto(createEmptyModel(), models);
+    this._pushUndo('替换看板');
+    const tabs = next.tabs;
+    this.storage.model = next;
+    if (this.activeTabIndex >= tabs.length) { this.activeTabIndex = Math.max(0, tabs.length - 1); this._saveActiveTab(); }
+    this._commit();
+  }
+  replaceModelFromText(text) {
+    const next = parseMarkdown(text);
+    this.storage.model = next;
+    if (this.activeTabIndex >= next.tabs.length) {
+      this.activeTabIndex = Math.max(0, next.tabs.length - 1);
+      this._saveActiveTab();
+    }
+    this._commit();
+  }
+}
+
+/* ------------------------------ UI 渲染器 ------------------------------ */
+// 日期 / 优先级工具
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function daysUntil(due) {
+  const [y, m, d] = String(due || '').split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
+}
+function dueInfo(due, done) {
+  const diff = daysUntil(due);
+  const [, m, d] = String(due || '').split('-');
+  const mmdd = `${m}-${d}`;
+  if (diff === null) return { label: due, cls: 'due-far', title: due };
+  let label, cls;
+  if (diff < 0) { label = `${mmdd} 逾期${-diff}天`; cls = done ? 'due-done' : 'due-overdue'; }
+  else if (diff === 0) { label = `${mmdd} 今天截止`; cls = done ? 'due-done' : 'due-today'; }
+  else { label = `${mmdd} 剩${diff}天`; cls = done ? 'due-done' : (diff <= 3 ? 'due-near' : 'due-far'); }
+  return { label, cls, title: `${due}（${diff < 0 ? '已逾期' + -diff + '天' : diff === 0 ? '今天截止' : '还剩' + diff + '天'}）` };
+}
+const PRIORITY_META = {
+  3: { label: '高', cls: 'p3', title: '!!! 高优先级（点击筛选）' },
+  2: { label: '中', cls: 'p2', title: '!! 中优先级（点击筛选）' },
+  1: { label: '低', cls: 'p1', title: '! 低优先级（点击筛选）' },
+};
+
+const STATUS_META = {
+  uninitialized: { text: '初始化中…', cls: '' },
+  local: { text: '未连接文件夹', cls: 'warn' },
+  'connected-ro': { text: '只读 · 点击重连', cls: 'warn' },
+  'connected-rw': { text: '已同步', cls: 'ok' },
+  paused: { text: '同步暂停 · 点击重连', cls: 'err' },
+  conflict: { text: '已存冲突副本', cls: 'warn' },
+};
+
+class UI {
+  constructor(app, storage) {
+    this.app = app; this.storage = storage;
+    this.root = document.getElementById('app');
+    this._skipEditorSync = false;
+    this._editorOpen = false;
+    this.filterQuery = '';
+    this.sortMode = 'default';
+    this._noteTarget = null;
+    this.viewMode = this._loadViewMode();
+    this.savedFilters = this._loadSavedFilters();
+    this.collapsedCols = new Set();
+    this.doneExpanded = new Set();
+    this._quickTarget = null;
+    this._badgePop = null;
+    this.showCalendar = this._loadShowCalendar();
+    const now = new Date();
+    this.calYear = now.getFullYear(); this.calMonth = now.getMonth();
+    this._dayDate = null;
+    this._buildShell();
+    this.storage.askChoice = opts => this.askChoice(opts);
+    this.app.onChange(() => this.render());
+    this.storage.onChange(p => this._onStorage(p));
+  }
+  _loadViewMode() {
+    try { const v = localStorage.getItem('mdtask.viewMode'); return ['board', 'today', 'week', 'all'].includes(v) ? v : 'board'; }
+    catch { return 'board'; }
+  }
+  _loadSavedFilters() {
+    try { const v = JSON.parse(localStorage.getItem('mdtask.savedFilters') || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; }
+    catch { return []; }
+  }
+  _saveSavedFilters() { try { localStorage.setItem('mdtask.savedFilters', JSON.stringify(this.savedFilters)); } catch {} }
+  _loadShowCalendar() { try { return localStorage.getItem('mdtask.showCalendar') === '1'; } catch { return false; } }
+  _saveShowCalendar() { try { localStorage.setItem('mdtask.showCalendar', this.showCalendar ? '1' : '0'); } catch {} }
+  _buildShell() {
+    this.root.innerHTML = `
+      <header class="header">
+        <div class="toolbar">
+          <div class="search-wrap">
+            <span class="search-icon">⌕</span>
+            <input class="search-box" id="searchBox" type="search" placeholder="检索 #标签 @人员 ^日期 !优先级 文本" title="支持 #标签、@人员、^2026-12-05、! / !! / !!!、文本，空格分隔组合检索">
+            <button class="search-clear" id="searchClear" title="清除检索" hidden>×</button>
+          </div>
+          <button class="btn" id="saveFilterBtn" title="保存当前检索为快捷筛选">☆ 存筛选</button>
+          <button class="btn" id="sortBtn" title="排序：当前为 Markdown 原始顺序（点击切换）">⇅ 顺序</button>
+          <button class="btn" id="sourceBtn" title="展开 Markdown 源码编辑器">☰ 源码</button>
+          <button class="status-btn" id="statusBtn" title="同步状态"><span class="dot"></span><span class="status-text">初始化中…</span></button>
+          <button class="btn" id="connectBtn">连接文件夹</button>
+          <div class="menu-wrap import-group">
+            <button class="btn" id="importBtn" title="选择 .md 文件导入">导入文件</button>
+            <button class="btn btn-drop" id="importMoreBtn" title="更多导入方式">▾</button>
+            <div class="menu" id="importMenu" hidden>
+              <button data-act="files">从 .md 文件导入…</button>
+              <button data-act="dir">从文件夹批量导入…</button>
+              <button data-act="paste">粘贴 Markdown 文本…</button>
+              <div class="menu-sep"></div>
+              <button data-act="replace">导入文件并替换看板…</button>
+            </div>
+          </div>
+          <div class="menu-wrap">
+            <button class="btn" id="exportBtn">导出 ▾</button>
+            <div class="menu" id="exportMenu" hidden>
+              <button data-act="tab">导出当前 Tab</button>
+              <button data-act="all">导出全部</button>
+            </div>
+          </div>
+          <div class="menu-wrap">
+            <button class="btn" id="viewOptsBtn" title="视图">视图 ▾</button>
+            <div class="menu" id="viewOptsMenu" hidden>
+              <label class="menu-check"><input type="checkbox" id="showCalChk"> 显示日历</label>
+            </div>
+          </div>
+          <button class="btn" id="helpBtn" title="查看内置帮助文档">帮助</button>
+        </div>
+      </header>
+      <nav class="tabbar-row">
+        <div class="tabbar">
+          <div class="tab-strip" id="tabStrip"></div>
+          <button class="icon-btn" id="addTabBtn" title="新建 Tab">+</button>
+        </div>
+        <div class="view-tabs" id="viewTabs">
+          <button data-view="board">看板</button>
+          <button data-view="today">今天</button>
+          <button data-view="week">本周</button>
+          <button data-view="all">全部</button>
+        </div>
+      </nav>
+      <div class="workspace">
+        <div class="workspace-main">
+          <div class="filter-bar" id="filterBar"></div>
+          <main class="board" id="board"></main>
+        </div>
+        <aside class="calendar-panel" id="calendarPanel" hidden>
+          <div class="cal-head">
+            <span class="cal-title">日历</span>
+            <button id="calPrev" title="上个月">‹</button>
+            <span class="cal-month" id="calMonthLabel"></span>
+            <button id="calNext" title="下个月">›</button>
+            <button id="calToday" title="回到本月">今天</button>
+          </div>
+          <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-legend">
+            <span><i style="background:var(--primary)"></i>有任务</span>
+            <span><i style="background:var(--err)"></i>含逾期</span>
+            <span><i style="background:#9ca3af"></i>全部完成</span>
+          </div>
+        </aside>
+        <aside class="source-panel" id="sourcePanel" hidden>
+          <div class="source-head">
+            <span class="source-title">Markdown 源码</span>
+            <span class="source-hint" id="sourceHint">编辑后自动同步到看板</span>
+            <button class="icon-btn small" id="sourceClose" title="收起编辑器">×</button>
+          </div>
+          <textarea class="source-area" id="sourceArea" spellcheck="false" placeholder="# 标题&#10;## 列名&#10;- [ ] 任务 #标签 @人员"></textarea>
+        </aside>
+      </div>
+      <div class="toast-wrap" id="toastWrap"></div>
+      <div class="modal-backdrop" id="quickModal" hidden>
+        <div class="modal modal-add">
+          <h3 id="quickTitle">添加任务</h3>
+          <textarea id="quickArea" placeholder="输入任务，每行一条；可用 #标签 @人员 !! ^日期" spellcheck="false"></textarea>
+          <div class="modal-actions">
+            <button class="btn" id="quickCancel">关闭</button>
+            <button class="btn primary" id="quickSave">添加</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-backdrop" id="noteModal" hidden>
+        <div class="modal modal-note">
+          <h3>任务文字说明</h3>
+          <textarea id="noteArea" placeholder="补充说明，写在任务行下方…（支持多行）"></textarea>
+          <div class="modal-actions">
+            <button class="btn" id="noteCancel">取消</button>
+            <button class="btn primary" id="noteSave">保存</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-backdrop" id="pasteModal" hidden>
+        <div class="modal">
+          <h3>粘贴 Markdown 文本导入</h3>
+          <textarea id="pasteArea" placeholder="# 标题&#10;## 列名&#10;- [ ] 任务 #标签"></textarea>
+          <div class="modal-actions">
+            <button class="btn" id="pasteCancel">取消</button>
+            <button class="btn" id="pasteReplace">导入并替换</button>
+            <button class="btn primary" id="pasteMerge">合并导入</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-backdrop" id="dayModal" hidden>
+        <div class="modal">
+          <h3 id="dayModalTitle">当日任务</h3>
+          <div class="day-list" id="dayList"></div>
+          <div class="day-add">
+            <div class="day-add-title">在此日新建任务（可用 #标签 @人员 !!）</div>
+            <div class="day-add-row">
+              <select id="dayTarget" title="选择添加到哪个 Tab / 列"></select>
+              <button class="btn primary" id="dayAddBtn">添加</button>
+            </div>
+            <div class="day-add-row"><input type="text" id="dayNewText" placeholder="任务内容，回车添加…"></div>
+          </div>
+          <div class="modal-actions"><button class="btn" id="dayClose">关闭</button></div>
+        </div>
+      </div>
+      <div class="badge-pop" id="badgePop" hidden></div>
+      <div class="modal-backdrop" id="choiceModal" hidden>
+        <div class="modal">
+          <h3 id="choiceTitle"></h3>
+          <div class="choice-body" id="choiceMessage"></div>
+          <div class="choice-options" id="choiceOptions"></div>
+          <div class="modal-actions"><button class="btn" id="choiceCancel">取消</button></div>
+        </div>
+      </div>
+      <div class="modal-backdrop" id="helpModal" hidden>
+        <div class="modal help-modal">
+          <h3>使用帮助</h3>
+          <div class="help-doc">
+            <h4>这是什么</h4>
+            <p>以本地 Markdown 文件（tasks.md）为数据源的任务看板。数据保存在浏览器本地，连接文件夹后可自动同步到 tasks.md.bak。</p>
+            <h4>开始使用</h4>
+            <ul>
+              <li>点 Tab 栏右侧的 <code>+</code> 新建 Tab，输入标题回车。</li>
+              <li>点看板右侧的 <code>+ 新建列</code> 创建列（新 Tab 不预置列）。</li>
+              <li>在列底部的输入框输入任务，回车添加；粘贴多行可批量创建。</li>
+            </ul>
+            <h4>任务操作</h4>
+            <ul>
+              <li>单击任务文字可编辑；<code>≡</code> 编辑说明；<code>⚙</code> 设置属性。</li>
+              <li>点击优先级 / 截止日 / 标签 / 负责人徽章可修改，或按此筛选。</li>
+              <li>负责人和标签可填多个，用<strong>空格</strong>分隔。</li>
+              <li>勾选复选框完成任务，已完成任务默认折叠。</li>
+              <li>删除任务、列或 Tab 后，可在提示中点「撤销」恢复。</li>
+            </ul>
+            <h4>检索与视图</h4>
+            <ul>
+              <li>检索支持 <code>#标签</code> <code>@人员</code> <code>^2026-12-31</code> <code>!!!</code> 和文本，空格组合。</li>
+              <li><code>☆ 存筛选</code> 保存常用检索，一键切换。</li>
+              <li>顶部视图可切换：看板 / 今天 / 本周 / 全部（跨 Tab 汇总）。</li>
+              <li>排序按钮可切换顺序 / 优先级 / 截止日，仅影响显示。</li>
+              <li>「视图选项」中勾选「显示日历」可在右侧展开月历，标记有截止日的任务。</li>
+              <li>点日历中有任务的日期，可查看当日任务、勾选完成或跳转到看板定位。</li>
+            </ul>
+            <h4>文件与同步</h4>
+            <ul>
+              <li>「连接文件夹」选中含 tasks.md 的目录，改动自动写回文件。</li>
+              <li>发生冲突时可选「保留我的 / 用文件的 / 合并」。</li>
+              <li>支持 .md 文件、文件夹、粘贴文本导入，以及导出。</li>
+              <li><code>Ctrl+S</code> 立即保存。</li>
+            </ul>
+            <h4>Markdown 格式</h4>
+            <pre># 标题（Tab）
+## 列名
+- [ ] 任务 #标签 @人员 !! ^2026-12-31
+  说明写在下一行</pre>
+            <div class="help-author">软件作者：Yongxiang Lao</div>
+          </div>
+          <div class="modal-actions"><button class="btn primary" id="helpClose">关闭</button></div>
+        </div>
+      </div>`;
+    this.tabStrip = document.getElementById('tabStrip');
+    this.boardEl = document.getElementById('board');
+    this.statusBtn = document.getElementById('statusBtn');
+    this.connectBtn = document.getElementById('connectBtn');
+    this.toastWrap = document.getElementById('toastWrap');
+    this.searchBox = document.getElementById('searchBox');
+    this.searchClear = document.getElementById('searchClear');
+    this.sortBtn = document.getElementById('sortBtn');
+    this.sourcePanel = document.getElementById('sourcePanel');
+    this.sourceArea = document.getElementById('sourceArea');
+    this.sourceHint = document.getElementById('sourceHint');
+    this.noteModal = document.getElementById('noteModal');
+    this.noteArea = document.getElementById('noteArea');
+    this.filterBar = document.getElementById('filterBar');
+    this.badgePop = document.getElementById('badgePop');
+    this.choiceModal = document.getElementById('choiceModal');
+
+    document.getElementById('addTabBtn').onclick = () => this._promptAddTab();
+    document.querySelectorAll('#viewTabs button').forEach(b => {
+      b.classList.toggle('active', b.dataset.view === this.viewMode);
+      b.onclick = () => {
+        this.viewMode = b.dataset.view;
+        try { localStorage.setItem('mdtask.viewMode', this.viewMode); } catch {}
+        document.querySelectorAll('#viewTabs button').forEach(x => x.classList.toggle('active', x === b));
+        this.renderBoard();
+      };
+    });
+    document.getElementById('saveFilterBtn').onclick = () => this._saveCurrentFilter();
+    document.addEventListener('click', e => {
+      if (this._badgePop && !this.badgePop.contains(e.target) && !e.target.closest('[data-badge-pop]')) this._closeBadgePop();
+    });
+    document.getElementById('choiceCancel').onclick = () => { if (this._choiceDone) this._choiceDone('cancel'); };
+    this.calendarPanel = document.getElementById('calendarPanel');
+    this.calGrid = document.getElementById('calGrid');
+    this.calMonthLabel = document.getElementById('calMonthLabel');
+    this.showCalChk = document.getElementById('showCalChk');
+    this.dayModal = document.getElementById('dayModal');
+    this.dayList = document.getElementById('dayList');
+    this.dayTarget = document.getElementById('dayTarget');
+    this.dayNewText = document.getElementById('dayNewText');
+    this.dayAddBtn = document.getElementById('dayAddBtn');
+    document.getElementById('viewOptsBtn').onclick = e => {
+      e.stopPropagation();
+      const menu = document.getElementById('viewOptsMenu');
+      document.querySelectorAll('.menu').forEach(m => { if (m !== menu) m.hidden = true; });
+      menu.hidden = !menu.hidden;
+    };
+    this.showCalChk.onchange = () => {
+      this.showCalendar = this.showCalChk.checked;
+      this._saveShowCalendar(); this.renderCalendar();
+    };
+    document.getElementById('calPrev').onclick = () => this._shiftMonth(-1);
+    document.getElementById('calNext').onclick = () => this._shiftMonth(1);
+    document.getElementById('calToday').onclick = () => {
+      const d = new Date(); this.calYear = d.getFullYear(); this.calMonth = d.getMonth(); this.renderCalendar();
+    };
+    document.getElementById('dayAddBtn').onclick = () => this._addTaskOnDay();
+    this.dayNewText.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this._addTaskOnDay(); } });
+    document.getElementById('dayClose').onclick = () => { this.dayModal.hidden = true; this._dayDate = null; };
+    this.dayModal.addEventListener('click', e => { if (e.target === this.dayModal) { this.dayModal.hidden = true; this._dayDate = null; } });
+
+    this.helpModal = document.getElementById('helpModal');
+    document.getElementById('helpBtn').onclick = () => { this.helpModal.hidden = false; };
+    document.getElementById('helpClose').onclick = () => { this.helpModal.hidden = true; };
+    this.helpModal.addEventListener('click', e => { if (e.target === this.helpModal) this.helpModal.hidden = true; });
+    this.connectBtn.onclick = () => this.storage.connectFolder();
+    this.statusBtn.onclick = () => {
+      if (['paused', 'connected-ro'].includes(this.storage.state)) this.storage.reconnect();
+    };
+    // 主按钮：直接选择 .md 文件导入；小箭头：展开更多方式
+    document.getElementById('importBtn').onclick = () => this._importFiles('merge');
+    this._bindMenu('importMoreBtn', 'importMenu', act => {
+      if (act === 'files') this._importFiles('merge');
+      if (act === 'dir') this._importDir('merge');
+      if (act === 'paste') this._openPasteModal();
+      if (act === 'replace') this._importFiles('replace');
+    });
+    this._bindMenu('exportBtn', 'exportMenu', act => {
+      if (act === 'tab') this._exportTab();
+      if (act === 'all') this._exportAll();
+    });
+
+    this.pasteModal = document.getElementById('pasteModal');
+    this.pasteArea = document.getElementById('pasteArea');
+    document.getElementById('pasteCancel').onclick = () => { this.pasteModal.hidden = true; };
+    document.getElementById('pasteMerge').onclick = () => this._doPaste('merge');
+    document.getElementById('pasteReplace').onclick = () => this._doPaste('replace');
+    this.pasteModal.addEventListener('click', e => { if (e.target === this.pasteModal) this.pasteModal.hidden = true; });
+
+    // 检索
+    this.searchBox.addEventListener('input', () => {
+      this.filterQuery = this.searchBox.value;
+      this.searchClear.hidden = !this.filterQuery;
+      this.renderFilterBar(); this.renderBoard();
+    });
+    this.searchClear.onclick = () => {
+      this.searchBox.value = ''; this.filterQuery = ''; this.searchClear.hidden = true;
+      this.renderFilterBar(); this.renderBoard(); this.searchBox.focus();
+    };
+
+    // 排序：默认 → 优先级 → 截止日 → 循环（仅显示，不落盘）
+    this.sortBtn.onclick = () => this._cycleSort();
+
+    // 源码编辑器
+    document.getElementById('sourceBtn').onclick = () => this._toggleSource();
+    document.getElementById('sourceClose').onclick = () => this._toggleSource(false);
+    this.sourceArea.addEventListener('input', () => this._onSourceInput());
+
+    // 快速添加弹窗
+    this.quickModal = document.getElementById('quickModal');
+    this.quickArea = document.getElementById('quickArea');
+    document.getElementById('quickCancel').onclick = () => { this.quickModal.hidden = true; this._quickTarget = null; };
+    document.getElementById('quickSave').onclick = () => this._commitQuickAdd();
+    this.quickModal.addEventListener('click', e => { if (e.target === this.quickModal) { this.quickModal.hidden = true; this._quickTarget = null; } });
+    this.quickArea.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this._commitQuickAdd(); }
+      else if (e.key === 'Escape') { e.preventDefault(); this.quickModal.hidden = true; this._quickTarget = null; }
+    });
+
+    // 说明弹窗
+    document.getElementById('noteCancel').onclick = () => { this.noteModal.hidden = true; this._noteTarget = null; };
+    document.getElementById('noteSave').onclick = () => this._saveNote();
+    this.noteModal.addEventListener('click', e => { if (e.target === this.noteModal) { this.noteModal.hidden = true; this._noteTarget = null; } });
+
+    this._setupFileDrop();
+  }
+  _bindMenu(btnId, menuId, handler) {
+    const btn = document.getElementById(btnId), menu = document.getElementById(menuId);
+    btn.onclick = e => {
+      e.stopPropagation();
+      document.querySelectorAll('.menu').forEach(m => { if (m !== menu) m.hidden = true; });
+      menu.hidden = !menu.hidden;
+    };
+    menu.addEventListener('click', e => {
+      const b = e.target.closest('button[data-act]');
+      if (!b) return;
+      menu.hidden = true; handler(b.dataset.act);
+    });
+    document.addEventListener('click', () => { menu.hidden = true; });
+  }
+  _onStorage(p) {
+    if (p.type === 'state' || p.type === 'dirty') this.renderStatus();
+    if (p.type === 'toast') this._toast(p.message, p.kind);
+  }
+  render() { this.renderTabs(); this.renderFilterBar(); this.renderBoard(); this.renderStatus(); this._syncSourceFromModel(); this.renderCalendar(); }
+
+  _syncSourceFromModel() {
+    if (!this._editorOpen || this._skipEditorSync) return;
+    const text = serializeModel(this.app.getModel());
+    if (this.sourceArea.value !== text) this.sourceArea.value = text;
+  }
+  _toggleSource(force) {
+    this._editorOpen = typeof force === 'boolean' ? force : !this._editorOpen;
+    this.sourcePanel.hidden = !this._editorOpen;
+    if (this._editorOpen) this._syncSourceFromModel();
+  }
+  _onSourceInput() {
+    this._skipEditorSync = true;
+    try { this.app.replaceModelFromText(this.sourceArea.value); }
+    finally { this._skipEditorSync = false; }
+    this.sourceHint.textContent = '已同步到看板';
+    clearTimeout(this._sourceHintTimer);
+    this._sourceHintTimer = setTimeout(() => { this.sourceHint.textContent = '编辑后自动同步到看板'; }, 1500);
+  }
+
+  renderTabs() {
+    const tabs = this.app.getModel().tabs;
+    this.tabStrip.innerHTML = '';
+    tabs.forEach((t, i) => {
+      const el = document.createElement('div');
+      el.className = 'tab' + (i === this.app.activeTabIndex ? ' active' : '');
+      const label = document.createElement('span');
+      label.className = 'tab-label'; label.textContent = t.title; label.title = `${t.title}（双击重命名）`;
+      const del = document.createElement('span');
+      del.className = 'tab-del'; del.textContent = '×'; del.title = '删除 Tab（右键也可）';
+      el.append(label, del);
+      el.addEventListener('click', e => { if (!e.target.classList.contains('tab-del')) this.app.setActiveTab(i); });
+      const doDeleteTab = () => {
+        if (window.confirm(`确定删除 Tab「${t.title}」及其所有内容？`)) {
+          this.app.deleteTab(i);
+          this._toast('已删除 Tab', 'ok', { label: '撤销', onClick: () => this.app.undo() });
+        }
+      };
+      el.addEventListener('contextmenu', e => { e.preventDefault(); doDeleteTab(); });
+      del.addEventListener('click', e => { e.stopPropagation(); doDeleteTab(); });
+      label.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        this._inlineEdit(label, t.title, v => {
+          const r = this.app.renameTab(i, v);
+          if (r?.error) this._toast(r.error, 'error');
+        });
+      });
+      this.tabStrip.appendChild(el);
+    });
+  }
+
+  _colKey(ti, ci) {
+    const tab = this.app.getModel().tabs[ti], col = tab?.columns[ci];
+    return `${tab?.title || ti}::${col?.name || ci}`;
+  }
+
+  renderBoard() {
+    this.boardEl.innerHTML = '';
+    this.boardEl.classList.toggle('agg-mode', this.viewMode !== 'board');
+    if (this.viewMode !== 'board') { this._renderAggregate(); return; }
+    const tab = this.app.getActiveTab();
+    if (!tab) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = `
+        <div class="empty-icon">▤</div>
+        <h2>还没有任务看板</h2>
+        <p>连接一个包含 tasks.md 的文件夹，或新建一个 Tab 开始使用。</p>
+        <div class="empty-actions">
+          <button class="btn primary" id="emptyConnect">连接文件夹</button>
+          <button class="btn" id="emptyImport">导入 .md 文件</button>
+          <button class="btn" id="emptyAdd">新建 Tab</button>
+        </div>`;
+      this.boardEl.appendChild(empty);
+      empty.querySelector('#emptyConnect').onclick = () => this.storage.connectFolder();
+      empty.querySelector('#emptyImport').onclick = () => this._importFiles('merge');
+      empty.querySelector('#emptyAdd').onclick = () => this._promptAddTab();
+      return;
+    }
+    const ti = this.app.activeTabIndex;
+    tab.columns.forEach((col, ci) => {
+      const colEl = document.createElement('section');
+      colEl.className = 'column'; colEl.dataset.col = String(ci);
+      const key = this._colKey(ti, ci);
+      if (this.collapsedCols.has(key)) colEl.classList.add('collapsed');
+      const head = document.createElement('div'); head.className = 'col-head';
+      const fold = document.createElement('button');
+      fold.className = 'col-fold'; fold.textContent = this.collapsedCols.has(key) ? '▸' : '▾'; fold.title = '折叠/展开该列';
+      fold.onclick = () => {
+        if (this.collapsedCols.has(key)) this.collapsedCols.delete(key); else this.collapsedCols.add(key);
+        this.renderBoard();
+      };
+      const title = document.createElement('span');
+      title.className = 'col-title'; title.textContent = col.name || '未命名'; title.title = '双击重命名列';
+      const entries = this._sortedEntries(col);
+      const visibleEntries = entries.filter(e => this._matchFilter(e.task));
+      const count = document.createElement('span');
+      count.className = 'col-count';
+      count.textContent = this.filterQuery ? `${visibleEntries.length}/${col.tasks.length}` : String(col.tasks.length);
+      const add = document.createElement('button');
+      add.className = 'icon-btn small'; add.textContent = '+'; add.title = '定位到快速添加框';
+      const delCol = document.createElement('button');
+      delCol.className = 'icon-btn small danger'; delCol.textContent = '×'; delCol.title = '删除列';
+      head.append(fold, title, count, add, delCol);
+      colEl.appendChild(head);
+
+      const doneCount = col.tasks.filter(t => t.done).length;
+      const progress = document.createElement('div');
+      progress.className = 'col-progress'; progress.title = `已完成 ${doneCount}/${col.tasks.length}`;
+      const bar = document.createElement('i');
+      bar.style.width = (col.tasks.length ? (doneCount / col.tasks.length * 100) : 0) + '%';
+      progress.appendChild(bar); colEl.appendChild(progress);
+
+      title.addEventListener('dblclick', () => this._inlineEdit(title, col.name, v => {
+        if (v.trim()) this.app.renameColumn(ti, ci, v);
+      }));
+      add.onclick = () => this._openQuickAdd(ti, ci, col.name || '未命名');
+      delCol.onclick = () => {
+        if (window.confirm(`确定删除列「${col.name || '未命名'}」及其所有任务？`)) {
+          this.app.deleteColumn(ti, ci);
+          this._toast('已删除列', 'ok', { label: '撤销', onClick: () => this.app.undo() });
+        }
+      };
+
+      const list = document.createElement('div'); list.className = 'card-list';
+      const activeEntries = visibleEntries.filter(e => !e.task.done);
+      const doneEntries = visibleEntries.filter(e => e.task.done);
+      activeEntries.forEach(({ task, ri }) => list.appendChild(this._makeCard(task, ti, ci, ri)));
+      if (doneEntries.length) {
+        const g = document.createElement('div'); g.className = 'done-group';
+        const open = this.doneExpanded.has(key);
+        const tg = document.createElement('div');
+        tg.className = 'done-toggle'; tg.textContent = `${open ? '▾' : '▸'} 已完成 (${doneEntries.length})`;
+        tg.title = '展开/折叠已完成任务';
+        tg.onclick = () => {
+          if (open) this.doneExpanded.delete(key); else this.doneExpanded.add(key);
+          this.renderBoard();
+        };
+        g.appendChild(tg);
+        if (open) {
+          const dl = document.createElement('div'); dl.className = 'done-list';
+          doneEntries.forEach(({ task, ri }) => dl.appendChild(this._makeCard(task, ti, ci, ri)));
+          g.appendChild(dl);
+        }
+        list.appendChild(g);
+      }
+      if (this.filterQuery && visibleEntries.length === 0) {
+        const none = document.createElement('div');
+        none.className = 'card-none'; none.textContent = '无匹配';
+        list.appendChild(none);
+      }
+      colEl.appendChild(list);
+
+      // 快速添加：列底部按钮，点击弹出窗口录入
+      const quick = document.createElement('div'); quick.className = 'quick-add';
+      const qb = document.createElement('button');
+      qb.className = 'quick-add-btn'; qb.textContent = '＋ 添加任务'; qb.title = '点击弹出窗口添加任务';
+      qb.onclick = () => this._openQuickAdd(ti, ci, col.name || '未命名');
+      quick.appendChild(qb); colEl.appendChild(quick);
+
+      colEl.addEventListener('dragover', e => { e.preventDefault(); colEl.classList.add('drop-target'); });
+      colEl.addEventListener('dragleave', e => { if (!colEl.contains(e.relatedTarget)) colEl.classList.remove('drop-target'); });
+      colEl.addEventListener('drop', e => {
+        e.preventDefault(); colEl.classList.remove('drop-target');
+        const d = this._readDrag(e); if (!d) return;
+        const overCard = e.target.closest('.card');
+        const insertAt = overCard && Number(overCard.dataset.col) === ci ? Number(overCard.dataset.row) : col.tasks.length;
+        this.app.moveTask(d.ti, d.ci, d.ri, ci, insertAt);
+      });
+      this.boardEl.appendChild(colEl);
+    });
+    const addCol = document.createElement('button');
+    addCol.className = 'add-column'; addCol.innerHTML = '<span class="plus">+</span> 新建列';
+    addCol.onclick = () => this._promptAddColumn(ti);
+    this.boardEl.appendChild(addCol);
+  }
+
+  _openQuickAdd(ti, ci, colName) {
+    this._quickTarget = { ti, ci };
+    document.getElementById('quickTitle').textContent = `添加任务 · ${colName}`;
+    this.quickArea.value = '';
+    this.quickModal.hidden = false;
+    this.quickArea.focus();
+  }
+  _commitQuickAdd() {
+    const tgt = this._quickTarget;
+    if (!tgt) return;
+    const lines = this.quickArea.value.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!lines.length) { this.quickArea.focus(); return; }
+    this.quickArea.value = '';
+    this.app.addTasks(tgt.ti, tgt.ci, lines);
+    this.quickArea.focus();
+  }
+
+  _makeCard(task, ti, ci, ri, opts = {}) {
+    const card = document.createElement('div');
+    const pMeta = PRIORITY_META[task.priority];
+    card.className = 'card' + (task.done ? ' done' : '') + (task.priority >= 3 ? ' p-high' : task.priority === 2 ? ' p-mid' : '');
+    card.draggable = this.sortMode === 'default' && !opts.noDrag;
+    if (!card.draggable && !opts.noDrag) card.title = '排序视图下暂不支持拖拽，切回「顺序」可拖拽';
+    card.dataset.ti = String(ti); card.dataset.col = String(ci); card.dataset.row = String(ri);
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = task.done;
+    cb.title = task.done ? '标记为未完成' : '标记为已完成';
+    cb.onchange = () => this.app.toggleTask(ti, ci, ri);
+    const body = document.createElement('div'); body.className = 'card-body';
+    const text = document.createElement('div');
+    text.className = 'card-text'; text.textContent = task.text; text.title = '单击编辑文本';
+    text.addEventListener('click', () => this._inlineEdit(text, task.text, v => {
+      if (v.trim()) this.app.updateTaskText(ti, ci, ri, v);
+    }));
+    body.appendChild(text);
+    const meta = document.createElement('div'); meta.className = 'card-meta';
+    if (pMeta) {
+      const pEl = document.createElement('span');
+      pEl.className = 'priority-badge ' + pMeta.cls; pEl.textContent = pMeta.label; pEl.title = '点击修改优先级';
+      pEl.setAttribute('data-badge-pop', 'priority');
+      pEl.onclick = e => { e.stopPropagation(); this._openBadgePopover('priority', ti, ci, ri, pEl); };
+      meta.appendChild(pEl);
+    }
+    if (task.due) {
+      const info = dueInfo(task.due, task.done);
+      const dEl = document.createElement('span');
+      dEl.className = 'due-badge ' + info.cls; dEl.textContent = info.label; dEl.title = '点击修改截止日期';
+      dEl.setAttribute('data-badge-pop', 'due');
+      dEl.onclick = e => { e.stopPropagation(); this._openBadgePopover('due', ti, ci, ri, dEl); };
+      meta.appendChild(dEl);
+    }
+    if (meta.childNodes.length) body.appendChild(meta);
+    if (task.tags.length || task.people.length) {
+      const badges = document.createElement('div'); badges.className = 'tags';
+      task.tags.forEach(t => {
+        const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = '#' + t;
+        tag.title = '点击修改标签'; tag.setAttribute('data-badge-pop', 'tag:' + t);
+        tag.onclick = e => { e.stopPropagation(); this._openBadgePopover('tag', ti, ci, ri, tag, t); };
+        badges.appendChild(tag);
+      });
+      (task.people || []).forEach(p => {
+        const person = document.createElement('span'); person.className = 'person'; person.textContent = '@' + p;
+        person.title = '点击修改负责人'; person.setAttribute('data-badge-pop', 'person:' + p);
+        person.onclick = e => { e.stopPropagation(); this._openBadgePopover('person', ti, ci, ri, person, p); };
+        badges.appendChild(person);
+      });
+      body.appendChild(badges);
+    }
+    if (task.extra) {
+      const extra = document.createElement('div');
+      extra.className = 'card-extra'; extra.textContent = task.extra; extra.title = '单击展开编辑说明';
+      extra.onclick = e => { e.stopPropagation(); this._openInlineNote(body, task, ti, ci, ri); };
+      body.appendChild(extra);
+    }
+    if (opts.path) {
+      const p = document.createElement('div'); p.className = 'card-path'; p.textContent = opts.path;
+      body.appendChild(p);
+    }
+    const actions = document.createElement('div'); actions.className = 'card-actions';
+    const noteBtn = document.createElement('button');
+    noteBtn.className = 'card-note'; noteBtn.textContent = '≡';
+    noteBtn.title = task.extra ? '编辑文字说明' : '添加文字说明';
+    noteBtn.onclick = e => { e.stopPropagation(); this._openInlineNote(body, task, ti, ci, ri); };
+    const attrBtn = document.createElement('button');
+    attrBtn.className = 'card-note'; attrBtn.textContent = '⚙';
+    attrBtn.title = '设置优先级 / 截止日 / 人员 / 标签';
+    attrBtn.setAttribute('data-badge-pop', 'all');
+    attrBtn.onclick = e => { e.stopPropagation(); this._openBadgePopover('all', ti, ci, ri, attrBtn); };
+    const del = document.createElement('button');
+    del.className = 'card-del'; del.textContent = '×'; del.title = '删除任务';
+    del.onclick = e => {
+      e.stopPropagation();
+      this.app.deleteTask(ti, ci, ri);
+      this._toast('已删除任务', 'ok', { label: '撤销', onClick: () => this.app.undo() });
+    };
+    actions.append(noteBtn, attrBtn, del);
+    card.append(cb, body, actions);
+    card.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ ti, ci, ri }));
+      e.dataTransfer.effectAllowed = 'move'; card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      document.querySelectorAll('.card.over, .column.drop-target').forEach(el => el.classList.remove('over', 'drop-target'));
+    });
+    card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('over'); });
+    card.addEventListener('dragleave', () => card.classList.remove('over'));
+    card.addEventListener('drop', e => {
+      e.stopPropagation(); e.preventDefault(); card.classList.remove('over');
+      const d = this._readDrag(e); if (!d) return;
+      this.app.moveTask(d.ti, d.ci, d.ri, ci, ri);
+    });
+    return card;
+  }
+  /* ---------- 属性点选浮层 ---------- */
+  _closeBadgePop() {
+    if (this._badgePop) { this.badgePop.hidden = true; this._badgePop = null; }
+  }
+  _popBtn(text, active, onClick) {
+    const b = document.createElement('button');
+    b.textContent = text; if (active) b.classList.add('active'); b.onclick = onClick;
+    return b;
+  }
+  _openBadgePopover(kind, ti, ci, ri, anchor, oldValue) {
+    this._closeBadgePop();
+    const task = this.app.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    if (!task) return;
+    const pop = this.badgePop;
+    pop.innerHTML = '';
+    this._badgePop = { kind, ti, ci, ri };
+
+    const h = text => { const el = document.createElement('h4'); el.textContent = text; pop.appendChild(el); };
+    const row = () => { const el = document.createElement('div'); el.className = 'pop-row'; pop.appendChild(el); return el; };
+    const sep = () => { const el = document.createElement('div'); el.className = 'pop-sep'; pop.appendChild(el); };
+    const finish = () => this._closeBadgePop();
+
+    const buildPriority = () => {
+      h('优先级');
+      const r = row();
+      [[0, '无'], [1, '低 !'], [2, '中 !!'], [3, '高 !!!']].forEach(([v, label]) => {
+        r.appendChild(this._popBtn(label, task.priority === v, () => {
+          this.app.setTaskField(ti, ci, ri, 'priority', v ? ['!'.repeat(v)] : []); finish();
+        }));
+      });
+    };
+    const buildDue = () => {
+      h('截止日期');
+      const input = document.createElement('input');
+      input.type = 'date'; input.value = task.due || ''; pop.appendChild(input);
+      const r = row();
+      r.appendChild(this._popBtn('今天', false, () => { input.value = todayStr(); }));
+      r.appendChild(this._popBtn('明天', false, () => {
+        const d = new Date(); d.setDate(d.getDate() + 1);
+        input.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }));
+      r.appendChild(this._popBtn('清除', false, () => { input.value = ''; }));
+      r.appendChild(this._popBtn('确定', true, () => {
+        const v = /^\d{4}-\d{2}-\d{2}$/.test(input.value) ? ['^' + input.value] : [];
+        this.app.setTaskField(ti, ci, ri, 'due', v); finish();
+      }));
+    };
+    const buildTexts = (field, title, current, prefix) => {
+      h(title);
+      const input = document.createElement('input');
+      input.type = 'text'; input.value = current.join(' '); input.placeholder = '多个用空格分隔';
+      pop.appendChild(input);
+      const r = row();
+      r.appendChild(this._popBtn('确定', true, () => {
+        const vals = input.value.split(/\s+/).map(s => s.replace(/^[#@]/, '').trim()).filter(Boolean).map(s => prefix + s);
+        this.app.setTaskField(ti, ci, ri, field, vals); finish();
+      }));
+    };
+
+    if (kind === 'priority') buildPriority();
+    else if (kind === 'due') buildDue();
+    else if (kind === 'tag') buildTexts('tag', '标签（#）', task.tags, '#');
+    else if (kind === 'person') buildTexts('person', '负责人（@）', task.people, '@');
+    else {
+      buildPriority(); sep(); buildDue(); sep();
+      buildTexts('person', '负责人（@）', task.people, '@'); sep();
+      buildTexts('tag', '标签（#）', task.tags, '#');
+    }
+    const token = kind === 'priority' ? '!'.repeat(task.priority || 1)
+      : kind === 'due' ? (task.due ? '^' + task.due : '')
+      : kind === 'tag' ? (oldValue ? '#' + oldValue : '')
+      : kind === 'person' ? (oldValue ? '@' + oldValue : '') : '';
+    if (token) {
+      const fr = row(); const fb = this._popBtn('按此筛选', false, () => { finish(); this._applyFilter(token); });
+      fb.classList.add('pop-filter'); fr.appendChild(fb);
+    }
+    pop.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    const pw = pop.offsetWidth || 236, ph = pop.offsetHeight || 220;
+    let left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+    let top = r.bottom + 6;
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  }
+
+  /* ---------- 卡片内展开的说明编辑 ---------- */
+  _openInlineNote(body, task, ti, ci, ri) {
+    const old = body.querySelector(':scope > .inline-note');
+    if (old) { old.remove(); const acts = body.querySelector(':scope > .inline-note-actions'); if (acts) acts.remove(); return; }
+    body.querySelectorAll(':scope > .card-extra').forEach(el => { el.style.display = 'none'; });
+    const ta = document.createElement('textarea');
+    ta.className = 'inline-note'; ta.value = task.extra || ''; ta.placeholder = '补充说明（支持多行，Ctrl+Enter 保存）';
+    body.appendChild(ta); ta.focus();
+    const acts = document.createElement('div'); acts.className = 'inline-note-actions';
+    const save = document.createElement('button'); save.className = 'save'; save.textContent = '保存';
+    const cancel = document.createElement('button'); cancel.textContent = '取消';
+    const finish = commit => {
+      if (commit) this.app.updateTaskExtra(ti, ci, ri, ta.value);
+      else this.renderBoard();
+    };
+    save.onclick = () => finish(true);
+    cancel.onclick = () => finish(false);
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    acts.append(save, cancel); body.appendChild(acts);
+  }
+
+  /* ---------- 日历 ---------- */
+  _shiftMonth(delta) {
+    const d = new Date(this.calYear, this.calMonth + delta, 1);
+    this.calYear = d.getFullYear(); this.calMonth = d.getMonth(); this.renderCalendar();
+  }
+  _calDateStr(y, m, d) {
+    return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  _dueMap() {
+    const map = new Map();
+    const model = this.app.getModel();
+    model.tabs.forEach((tab, ti) => {
+      tab.columns.forEach((col, ci) => {
+        col.tasks.forEach((task, ri) => {
+          if (!task.due || !this._matchFilter(task)) return;
+          if (!map.has(task.due)) map.set(task.due, []);
+          map.get(task.due).push({ task, ti, ci, ri, tabTitle: tab.title, colName: col.name || '未命名' });
+        });
+      });
+    });
+    return map;
+  }
+  renderCalendar() {
+    this.showCalChk.checked = this.showCalendar;
+    this.calendarPanel.hidden = !this.showCalendar;
+    if (!this.showCalendar) return;
+    const y = this.calYear, m = this.calMonth;
+    this.calMonthLabel.textContent = `${y}年${m + 1}月`;
+    const grid = this.calGrid; grid.innerHTML = '';
+    const dueMap = this._dueMap();
+    const first = new Date(y, m, 1);
+    const offset = (first.getDay() + 6) % 7; // 周一为第一列
+    const days = new Date(y, m + 1, 0).getDate();
+    const prevDays = new Date(y, m, 0).getDate();
+    const totalCells = Math.ceil((offset + days) / 7) * 7;
+    const today = todayStr();
+    for (let i = 0; i < totalCells; i++) {
+      let day, cellY = y, cellM = m, out = false;
+      if (i < offset) { day = prevDays - offset + 1 + i; cellM = m - 1; out = true; }
+      else if (i >= offset + days) { day = i - offset - days + 1; cellM = m + 1; out = true; }
+      else day = i - offset + 1;
+      const dt = new Date(cellY, cellM, day);
+      const ds = this._calDateStr(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      const items = dueMap.get(ds) || [];
+      const cell = document.createElement('div');
+      cell.className = 'cal-cell' + (out ? ' out' : '') + (ds === today ? ' today' : '') + (items.length ? ' has-tasks' : '');
+      cell.dataset.date = ds;
+      const num = document.createElement('span'); num.className = 'cal-num'; num.textContent = String(day);
+      cell.appendChild(num);
+      cell.title = `${ds}：点击查看/添加任务`;
+      cell.onclick = () => this._openDay(ds);
+      if (items.length) {
+        const badge = document.createElement('span');
+        badge.className = 'cal-badge';
+        if (items.every(x => x.task.done)) badge.classList.add('done');
+        else if (items.some(x => !x.task.done && daysUntil(x.task.due) < 0)) badge.classList.add('overdue');
+        badge.textContent = String(items.length);
+        cell.appendChild(badge);
+        cell.title = `${ds}：${items.length} 个任务（点击查看/添加）`;
+      }
+      grid.appendChild(cell);
+    }
+  }
+  _openDay(ds) {
+    this._dayDate = ds;
+    const items = (this._dueMap().get(ds) || []);
+    document.getElementById('dayModalTitle').textContent = `${ds} · 当日任务`;
+    this.dayList.innerHTML = '';
+    if (!items.length) {
+      const none = document.createElement('div'); none.className = 'card-none'; none.textContent = '当日无任务';
+      this.dayList.appendChild(none);
+    } else {
+      const byTab = new Map();
+      items.forEach(it => {
+        const key = it.ti + '::' + it.ci;
+        if (!byTab.has(key)) byTab.set(key, []);
+        byTab.get(key).push(it);
+      });
+      byTab.forEach((group, key) => {
+        const first = group[0];
+        const sec = document.createElement('div'); sec.className = 'day-group';
+        const h = document.createElement('h4'); h.textContent = `${first.tabTitle} / ${first.colName}`;
+        sec.appendChild(h);
+        group.forEach(it => {
+          const row = document.createElement('div'); row.className = 'day-item' + (it.task.done ? ' done' : '');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox'; cb.checked = it.task.done; cb.title = it.task.done ? '标记为未完成' : '标记为已完成';
+          cb.onchange = () => {
+            this.app.toggleTask(it.ti, it.ci, it.ri);
+            this._openDay(ds);
+          };
+          const body = document.createElement('div'); body.className = 'di-body';
+          const txt = document.createElement('div'); txt.className = 'di-text'; txt.textContent = it.task.text;
+          body.appendChild(txt);
+          const meta = document.createElement('div'); meta.className = 'di-meta';
+          const bits = [];
+          if (it.task.priority) bits.push({ 3: '!!! 高', 2: '!! 中', 1: '! 低' }[it.task.priority]);
+          if (it.task.due) bits.push('截止 ' + it.task.due);
+          if (bits.length) meta.textContent = bits.join(' · ');
+          if (bits.length) body.appendChild(meta);
+          const jump = document.createElement('button'); jump.className = 'btn'; jump.textContent = '定位';
+          jump.title = '跳转到看板中的该任务';
+          jump.onclick = () => this._jumpToTask(it.ti, it.ci, it.ri);
+          row.append(cb, body, jump); sec.appendChild(row);
+        });
+        this.dayList.appendChild(sec);
+      });
+    }
+    this._fillDayTargets();
+    if (!this.dayNewText.value) this.dayNewText.value = '';
+    this.dayModal.hidden = false;
+  }
+  _fillDayTargets() {
+    const sel = this.dayTarget;
+    const prev = sel.value;
+    sel.innerHTML = '';
+    const model = this.app.getModel();
+    let first = '';
+    model.tabs.forEach((tab, ti) => {
+      tab.columns.forEach((col, ci) => {
+        const opt = document.createElement('option');
+        opt.value = `${ti}:${ci}`;
+        opt.textContent = `${tab.title} / ${col.name || '未命名'}`;
+        sel.appendChild(opt);
+        if (!first) first = opt.value;
+      });
+    });
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+    else if (first) sel.value = first;
+    sel.disabled = !first;
+    this.dayAddBtn.disabled = !first;
+  }
+  _addTaskOnDay() {
+    const ds = this._dayDate;
+    const text = String(this.dayNewText.value || '').trim();
+    if (!ds) return;
+    if (!text) { this.dayNewText.focus(); return; }
+    const target = this.dayTarget.value;
+    if (!target) { this._toast('请先新建一个列，再添加任务', 'warn'); return; }
+    const [ti, ci] = target.split(':').map(Number);
+    const full = `${text} ^${ds}`;
+    this.app.addTask(ti, ci, full);
+    this.dayNewText.value = '';
+    this._openDay(ds);
+    this.renderCalendar();
+    this._toast(`已添加到 ${ds}`, 'ok');
+  }
+  _jumpToTask(ti, ci, ri) {
+    this.dayModal.hidden = true; this._dayDate = null;
+    this.app.setActiveTab(ti);
+    const tab = this.app.getModel().tabs[ti];
+    const task = tab?.columns[ci]?.tasks[ri];
+    if (task?.done) this.doneExpanded.add(this._colKey(ti, ci));
+    this.viewMode = 'board';
+    try { localStorage.setItem('mdtask.viewMode', 'board'); } catch {}
+    document.querySelectorAll('#viewTabs button').forEach(b => b.classList.toggle('active', b.dataset.view === 'board'));
+    this.render();
+    const card = this.boardEl.querySelector(`.card[data-ti="${ti}"][data-col="${ci}"][data-row="${ri}"]`);
+    if (card) {
+      card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      card.style.outline = '2px solid var(--primary)';
+      setTimeout(() => { card.style.outline = ''; }, 2200);
+    }
+  }
+
+  /* ---------- 跨 Tab 聚合视图 ---------- */
+  _renderAggregate() {
+    const model = this.app.getModel();
+    const list = [];
+    model.tabs.forEach((tab, ti) => {
+      tab.columns.forEach((col, ci) => {
+        col.tasks.forEach((task, ri) => {
+          if (this.viewMode === 'today' && task.due !== todayStr()) return;
+          if (this.viewMode === 'week') {
+            const d = daysUntil(task.due);
+            if (d === null || d < 0 || d > 7) return;
+          }
+          if (!this._matchFilter(task)) return;
+          list.push({ tab, col, task, ti, ci, ri });
+        });
+      });
+    });
+    const titles = { today: '今天到期', week: '未来 7 天到期', all: '全部任务' };
+    const wrap = document.createElement('div'); wrap.className = 'agg-view';
+    const h = document.createElement('h2'); h.className = 'agg-title';
+    h.textContent = `${titles[this.viewMode]} · ${list.length} 项`;
+    wrap.appendChild(h);
+    if (!list.length) {
+      const none = document.createElement('div'); none.className = 'card-none'; none.textContent = '没有符合条件的任务';
+      wrap.appendChild(none); this.boardEl.appendChild(wrap); return;
+    }
+    const byTab = new Map();
+    list.forEach(item => { if (!byTab.has(item.ti)) byTab.set(item.ti, []); byTab.get(item.ti).push(item); });
+    byTab.forEach((items, ti) => {
+      const sec = document.createElement('section'); sec.className = 'column agg-col';
+      const head = document.createElement('div'); head.className = 'col-head';
+      const t = document.createElement('span'); t.className = 'col-title'; t.textContent = model.tabs[ti].title;
+      const c = document.createElement('span'); c.className = 'col-count'; c.textContent = String(items.length);
+      head.append(t, c); sec.appendChild(head);
+      const l = document.createElement('div'); l.className = 'card-list';
+      items.forEach(it => l.appendChild(this._makeCard(it.task, it.ti, it.ci, it.ri, { path: it.col.name || '未命名', noDrag: true })));
+      sec.appendChild(l); wrap.appendChild(sec);
+    });
+    this.boardEl.appendChild(wrap);
+  }
+
+  /* ---------- 快捷筛选 ---------- */
+  renderFilterBar() {
+    const bar = this.filterBar;
+    bar.innerHTML = '';
+    const label = document.createElement('span'); label.className = 'filter-bar-label'; label.textContent = '快捷筛选';
+    bar.appendChild(label);
+    if (!this.savedFilters.length) {
+      const hint = document.createElement('span'); hint.className = 'filter-bar-label'; hint.textContent = '（点工具栏「☆ 存筛选」保存当前检索）';
+      bar.appendChild(hint); return;
+    }
+    this.savedFilters.forEach((f, i) => {
+      const chip = document.createElement('span');
+      chip.className = 'filter-chip' + (f === this.filterQuery.trim() ? ' active' : '');
+      const txt = document.createElement('span'); txt.textContent = f;
+      const del = document.createElement('span'); del.className = 'chip-del'; del.textContent = '×'; del.title = '删除该快捷筛选';
+      del.onclick = e => { e.stopPropagation(); this.savedFilters.splice(i, 1); this._saveSavedFilters(); this.renderFilterBar(); };
+      chip.onclick = () => {
+        this.searchBox.value = f; this.filterQuery = f; this.searchClear.hidden = !f;
+        this.renderFilterBar(); this.renderBoard();
+      };
+      chip.append(txt, del); bar.appendChild(chip);
+    });
+  }
+  _saveCurrentFilter() {
+    const q = (this.searchBox.value || '').trim();
+    if (!q) { this._toast('请先输入检索条件', 'warn'); return; }
+    if (this.savedFilters.includes(q)) { this._toast('该筛选已保存', 'warn'); return; }
+    this.savedFilters.push(q); this._saveSavedFilters(); this.renderFilterBar();
+    this._toast('已保存快捷筛选', 'ok');
+  }
+
+  /* ---------- 异步三选对话框 ---------- */
+  askChoice({ title, message, options }) {
+    return new Promise(resolve => {
+      document.getElementById('choiceTitle').textContent = title || '请选择';
+      document.getElementById('choiceMessage').textContent = message || '';
+      const box = document.getElementById('choiceOptions');
+      box.innerHTML = '';
+      const done = key => {
+        if (!this._choiceResolve) return;
+        const r = this._choiceResolve;
+        this._choiceResolve = null; this._choiceDone = null;
+        this.choiceModal.hidden = true; r(key);
+      };
+      (options || []).forEach(opt => {
+        const b = document.createElement('button');
+        b.className = 'choice-opt';
+        const t = document.createElement('b'); t.textContent = opt.label;
+        const d = document.createElement('span'); d.textContent = opt.desc || '';
+        b.append(t, d); b.onclick = () => done(opt.key);
+        box.appendChild(b);
+      });
+      this._choiceResolve = resolve;
+      this._choiceDone = done;
+      this.choiceModal.hidden = false;
+    });
+  }
+
+  _readDrag(e) {
+    try {
+      const d = JSON.parse(e.dataTransfer.getData('text/plain'));
+      if (Number.isInteger(d.ti) && Number.isInteger(d.ci) && Number.isInteger(d.ri)) return d;
+    } catch {}
+    return null;
+  }
+
+  _cycleSort() {
+    const modes = ['default', 'priority', 'due'];
+    const labels = { default: '⇅ 顺序', priority: '⇅ 优先级', due: '⇅ 截止日' };
+    const titles = {
+      default: '排序：当前为 Markdown 原始顺序（点击切换）',
+      priority: '排序：当前按优先级从高到低（点击切换）',
+      due: '排序：当前按截止日期从早到晚（点击切换）',
+    };
+    this.sortMode = modes[(modes.indexOf(this.sortMode) + 1) % modes.length];
+    this.sortBtn.textContent = labels[this.sortMode];
+    this.sortBtn.title = titles[this.sortMode];
+    this.sortBtn.classList.toggle('active', this.sortMode !== 'default');
+    this.renderBoard();
+  }
+  _sortedEntries(col) {
+    const entries = col.tasks.map((task, ri) => ({ task, ri }));
+    if (this.sortMode === 'priority') entries.sort((a, b) => (b.task.priority || 0) - (a.task.priority || 0));
+    else if (this.sortMode === 'due') entries.sort((a, b) => {
+      const da = a.task.due || '9999-99-99', db = b.task.due || '9999-99-99';
+      return da < db ? -1 : da > db ? 1 : 0;
+    });
+    return entries;
+  }
+  _matchFilter(task) {
+    const q = (this.filterQuery || '').trim();
+    if (!q) return true;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const tags = (task.tags || []).map(t => t.toLowerCase());
+    const people = (task.people || []).map(p => p.toLowerCase());
+    const text = String(task.text || '').toLowerCase();
+    const extra = String(task.extra || '').toLowerCase();
+    return tokens.every(token => {
+      if (token.startsWith('#')) {
+        const key = token.slice(1).toLowerCase();
+        return key ? tags.some(t => t.includes(key)) : true;
+      }
+      if (token.startsWith('@')) {
+        const key = token.slice(1).toLowerCase();
+        return key ? people.some(p => p.includes(key)) : true;
+      }
+      if (token.startsWith('^')) {
+        const key = token.slice(1).toLowerCase();
+        if (!key) return true;
+        if (key === '今天') return task.due === todayStr();
+        if (key === '逾期') { const d = daysUntil(task.due); return d !== null && d < 0 && !task.done; }
+        if (key === '本周') { const d = daysUntil(task.due); return d !== null && d >= 0 && d <= 7; }
+        return String(task.due || '').includes(key);
+      }
+      if (/^!{1,3}$/.test(token)) return (task.priority || 0) === token.length;
+      if (/^![高中低]$/.test(token)) return (task.priority || 0) === ({ '高': 3, '中': 2, '低': 1 })[token[1]];
+      const key = token.toLowerCase();
+      return text.includes(key) || extra.includes(key) || tags.some(t => t.includes(key)) || people.some(p => p.includes(key));
+    });
+  }
+  _applyFilter(token) {
+    const current = (this.searchBox.value || '').trim();
+    if (current.split(/\s+/).includes(token)) return;
+    this.searchBox.value = current ? `${current} ${token}` : token;
+    this.filterQuery = this.searchBox.value;
+    this.searchClear.hidden = false;
+    this.renderBoard();
+  }
+  _openNote(ti, ci, ri) {
+    const task = this.app.getModel().tabs[ti]?.columns[ci]?.tasks[ri];
+    if (!task) return;
+    this._noteTarget = { ti, ci, ri };
+    this.noteArea.value = task.extra || '';
+    this.noteModal.hidden = false;
+    this.noteArea.focus();
+  }
+  _saveNote() {
+    if (!this._noteTarget) return;
+    const { ti, ci, ri } = this._noteTarget;
+    this.app.updateTaskExtra(ti, ci, ri, this.noteArea.value);
+    this.noteModal.hidden = true;
+    this._noteTarget = null;
+    this._toast('说明已保存', 'ok');
+  }
+
+  renderStatus() {
+    const base = STATUS_META[this.storage.state] || STATUS_META.uninitialized;
+    let { text, cls } = base;
+    if (this.storage.dirty && cls === 'ok') { text = '保存中…'; cls = 'info'; }
+    this.statusBtn.className = `status-btn ${cls}`;
+    this.statusBtn.querySelector('.status-text').textContent = text;
+    this.statusBtn.title = this.storage.dirHandle
+      ? `已连接：${this.storage.dirHandle.name}` : '未连接文件夹，数据保存在浏览器本地';
+    this.connectBtn.textContent = this.storage.dirHandle ? '切换文件夹' : '连接文件夹';
+  }
+  _inlineEdit(el, initial, onCommit) {
+    if (el.querySelector('input')) return;
+    const input = document.createElement('input');
+    input.className = 'inline-input'; input.value = initial || '';
+    el.textContent = ''; el.appendChild(input); input.focus(); input.select();
+    let done = false;
+    const finish = commit => {
+      if (done) return; done = true;
+      const value = input.value;
+      if (commit) onCommit(value); else this.render();
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+  }
+  _inlineAdd(container, placeholder, onSubmit) {
+    const input = document.createElement('input');
+    input.className = 'inline-input'; input.placeholder = placeholder;
+    container.appendChild(input); input.focus();
+    let done = false;
+    const finish = commit => {
+      if (done) return; done = true;
+      const v = (input.value || '').trim();
+      if (input.parentNode) input.remove();
+      if (commit && v) onSubmit(v); else this.render();
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+    return input;
+  }
+  _promptAddTab() {
+    this._inlineAdd(this.tabStrip, '新 Tab 标题，Enter 确认', v => {
+      const r = this.app.addTab(v);
+      if (r?.error) this._toast(r.error, 'error');
+    });
+  }
+  _promptAddColumn(ti) {
+    const addCol = this.boardEl.querySelector('.add-column');
+    const input = this._inlineAdd(this.boardEl, '新列名称，Enter 确认', v => this.app.addColumn(ti, v));
+    if (addCol) this.boardEl.insertBefore(input, addCol);
+  }
+  _toast(message, kind = 'ok', action = null) {
+    const t = document.createElement('div');
+    t.className = `toast ${kind}`;
+    t.appendChild(document.createTextNode(String(message)));
+    if (action && typeof action.onClick === 'function') {
+      const b = document.createElement('button');
+      b.className = 'toast-action'; b.textContent = action.label || '撤销';
+      b.onclick = () => { action.onClick(); t.remove(); };
+      t.appendChild(b);
+    }
+    this.toastWrap.appendChild(t);
+    setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.remove(), 320); }, action ? 6000 : 3200);
+  }
+  async _applyImport(models, mode, label) {
+    if (!models.length) { this._toast('没有可导入的 Tab', 'warn'); return; }
+    const count = models.reduce((n, m) => n + m.tabs.reduce((k, t) => k + t.columns.reduce((c, col) => c + col.tasks.length, 0), 0), 0);
+    if (mode === 'replace') {
+      const choice = await this.askChoice({
+        title: '导入并替换看板',
+        message: `即将导入 ${models.length} 个 Tab / ${count} 个任务。请选择处理方式：`,
+        options: [
+          { key: 'replace', label: '替换', desc: '清空当前看板，使用导入内容', primary: true },
+          { key: 'merge', label: '合并', desc: '保留当前内容，把导入内容合并进来' },
+          { key: 'cancel', label: '取消', desc: '不做任何更改' },
+        ],
+      });
+      if (choice === 'cancel') return;
+      if (choice === 'merge') this.app.mergeImported(models);
+      else this.app.replaceImported(models);
+    } else {
+      this.app.mergeImported(models);
+    }
+    this._toast(`${label}：${models.length} 个 Tab / ${count} 个任务，正在保存`, 'ok');
+  }
+  async _importFiles(mode = 'merge') {
+    const files = await pickFiles(); if (!files.length) return;
+    this._applyImport(await parseFiles(files), mode, `已导入 ${files.length} 个文件`);
+  }
+  async _importDir(mode = 'merge') {
+    const files = await pickDirectoryFiles();
+    if (!files.length) { this._toast('目录下没有 .md 文件', 'warn'); return; }
+    this._applyImport(await parseFiles(files), mode, `已导入 ${files.length} 个文件`);
+  }
+  _openPasteModal() {
+    this.pasteArea.value = '';
+    this.pasteModal.hidden = false;
+    this.pasteArea.focus();
+  }
+  _doPaste(mode) {
+    const text = this.pasteArea.value;
+    if (!text.trim()) { this._toast('粘贴内容为空', 'warn'); return; }
+    const model = parseMarkdown(text);
+    this.pasteModal.hidden = true;
+    this._applyImport(model.tabs.length ? [model] : [], mode, '已导入粘贴内容');
+  }
+  _setupFileDrop() {
+    const board = this.boardEl;
+    let overlay = null;
+    const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    board.addEventListener('dragenter', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'drop-overlay';
+        overlay.innerHTML = '<span>松开以导入 Markdown 文件</span>';
+        document.body.appendChild(overlay);
+      }
+    });
+    board.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+    board.addEventListener('dragleave', e => {
+      if (!overlay) return;
+      if (!e.relatedTarget || !board.contains(e.relatedTarget)) { overlay.remove(); overlay = null; }
+    });
+    board.addEventListener('drop', async e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (overlay) { overlay.remove(); overlay = null; }
+      const files = Array.from(e.dataTransfer.files).filter(f => /\.md$/i.test(f.name) || /markdown|text/.test(f.type));
+      if (!files.length) { this._toast('请拖入 .md 文件', 'warn'); return; }
+      this._applyImport(await parseFiles(files), 'merge', `已拖入 ${files.length} 个文件`);
+    });
+  }
+  async _exportTab() {
+    const tab = this.app.getActiveTab();
+    if (!tab) { this._toast('当前没有 Tab', 'warn'); return; }
+    const r = await exportText(exportTabText(tab), `${safeFileName(tab.title)}.md`);
+    if (r !== 'abort') this._toast('导出完成', 'ok');
+  }
+  async _exportAll() {
+    const r = await exportText(exportAllText(this.app.getModel()), 'tasks.md');
+    if (r !== 'abort') this._toast('导出完成', 'ok');
+  }
+}
+
+/* ------------------------------ 装配入口 ------------------------------ */
+(function main() {
+  // 单文件版无独立 SW 文件，manifest 用 Blob 动态生成（图标内联 SVG）
+  try {
+    const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="38" fill="#2563eb"/><path d="M56 68h80M56 96h80M56 124h52" stroke="white" stroke-width="12" stroke-linecap="round"/><circle cx="136" cy="124" r="9" fill="white"/></svg>`;
+    const manifest = {
+      name: 'Markdown 任务看板', short_name: 'MD 看板', description: '以 tasks.md 为真相源的本地任务看板',
+      start_url: location.href, scope: new URL('.', location.href).href, display: 'standalone',
+      background_color: '#f3f4f6', theme_color: '#2563eb', lang: 'zh-CN',
+      icons: [{ src: 'data:image/svg+xml,' + encodeURIComponent(iconSvg), sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+    document.getElementById('manifestLink').href = url;
+  } catch (e) { console.warn('生成 manifest 失败（不影响使用）', e); }
+
+  const storage = new StorageCoordinator();
+  const app = new AppController(storage);
+  const ui = new UI(app, storage);
+
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault(); storage.forceFlush();
+    }
+  });
+  window.addEventListener('beforeunload', e => {
+    if (storage.dirty || storage.state === 'paused' || storage.state === 'conflict') {
+      e.preventDefault(); e.returnValue = '';
+    }
+  });
+
+  storage.init().then(() => ui.render());
+  window.__mdBoard = { storage, app, ui };
+})();
+</script>
+</body>
+</html>
