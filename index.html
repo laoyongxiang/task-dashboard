@@ -573,6 +573,8 @@ class StorageCoordinator {
     this.fingerprint = null;
     this.dirty = false;
     this.timer = null;
+    this._flushing = false;
+    this._flushAgain = false;
     this.state = 'uninitialized';
     this.listeners = new Set();
     this.supported = fa.isSupported();
@@ -751,6 +753,9 @@ class StorageCoordinator {
 
   async markDirty() {
     this.dirty = true;
+    // 写入进行中又来了新改动：标记合并，待本轮结束后立即再写一轮（写最新内容），
+    // 无需等 800ms 防抖，避免源码连续编辑期间改动滞留。
+    if (this._flushing) this._flushAgain = true;
     try { await idbSet('model', this.model); } catch (e) { console.warn('写入 IndexedDB 失败', e); }
     this._emit({ type: 'dirty' });
     this._resetTimer();
@@ -761,7 +766,23 @@ class StorageCoordinator {
   }
   async forceFlush() { if (this.timer) clearTimeout(this.timer); await this._flush(); }
 
+  // 串行锁：保证同一时刻只有一个 _flush 真正执行。源码模式逐字编辑会高频 markDirty，
+  // 多个异步 _flush 重叠会把"自己刚写的文件"误判为外部修改。这里用 Promise 链串行化：
+  // 若已有写入在进行，标记 flushAgain，待当前这轮结束后再合并跑一轮（只写最新内容）。
   async _flush() {
+    if (this._flushing) { this._flushAgain = true; return; }
+    this._flushing = true;
+    try {
+      do {
+        this._flushAgain = false;
+        await this._flushOnce();
+      } while (this._flushAgain && this.dirty);
+    } finally {
+      this._flushing = false;
+    }
+  }
+
+  async _flushOnce() {
     if (!this.dirty) return;
     const text = serializeModel(this.model);
     if (text === this.lastSerialized) {
@@ -776,13 +797,16 @@ class StorageCoordinator {
     try {
       const fh = await fa.getFileHandle(this.dirHandle);
       const file = await fh.getFile();
+      const diskText = await file.text();
       const currentFp = fa.fingerprintOf(file);
-      const changed = !this.fingerprint ||
-        currentFp.lastModified !== this.fingerprint.lastModified || currentFp.size !== this.fingerprint.size;
+      // 用"文件内容"判断是否为外部改动，而非 lastModified/size 元数据：
+      // 只有内容与我上次写入/加载的内容不同，才算真正的外部修改。
+      // 这样源码模式自己写的文件（即便 lastModified/size 变化）不会再被误判。
+      const changed = diskText !== this.lastSerialized;
       if (changed) {
         let choice = null;
         if (this.askChoice) {
-          const fileModel = parseMarkdown(await file.text());
+          const fileModel = parseMarkdown(diskText);
           choice = await this.askChoice({
             title: 'tasks.md 被外部修改',
             message: `tasks.md 在浏览器之外被改动，而当前也有未保存的改动。\n• 文件中：${fileModel.tabs.length} 个 Tab\n• 当前看板：${this.model.tabs.length} 个 Tab\n\n请选择处理方式：`,
@@ -2344,10 +2368,14 @@ class UI {
     });
     input.addEventListener('blur', () => finish(true));
   }
-  _inlineAdd(container, placeholder, onSubmit) {
+  _inlineAdd(container, placeholder, onSubmit, before) {
     const input = document.createElement('input');
     input.className = 'inline-input'; input.placeholder = placeholder;
-    container.appendChild(input); input.focus();
+    // 必须在 focus 之前就放到最终位置：若先 append+focus 再 insertBefore 移动，
+    // 移动会触发 blur -> finish(true) -> render() 把输入框销毁，导致"点击无反应"。
+    if (before && before.parentNode === container) container.insertBefore(input, before);
+    else container.appendChild(input);
+    input.focus();
     let done = false;
     const finish = commit => {
       if (done) return; done = true;
@@ -2370,8 +2398,8 @@ class UI {
   }
   _promptAddColumn(ti) {
     const addCol = this.boardEl.querySelector('.add-column');
-    const input = this._inlineAdd(this.boardEl, '新列名称，Enter 确认', v => this.app.addColumn(ti, v));
-    if (addCol) this.boardEl.insertBefore(input, addCol);
+    // 把参照节点直接交给 _inlineAdd，在 focus 前插入到正确位置，避免二次移动触发 blur
+    this._inlineAdd(this.boardEl, '新列名称，Enter 确认', v => this.app.addColumn(ti, v), addCol);
   }
   _toast(message, kind = 'ok', action = null) {
     const t = document.createElement('div');
